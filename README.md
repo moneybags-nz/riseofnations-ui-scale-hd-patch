@@ -4,7 +4,7 @@ Make the interface easier to read on high-resolution displays without changing t
 
 **Windows · Steam build 14787288 · Windows PowerShell 5.1 or PowerShell 7**
 
-[Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/raw/refs/heads/main/Install.ps1) · [Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [Uninstall instructions](#uninstall)
+[Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [Uninstall instructions](#uninstall)
 
 ## Install
 
