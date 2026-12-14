@@ -50,7 +50,7 @@ The HD mode uses the game’s existing artwork and models. It can increase GPU a
 1. Close the game and open PowerShell in the game’s `UIScale` folder.
 2. Run `.\Uninstall.ps1` and confirm with **Y**.
 
-The installer puts [Uninstall.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/raw/refs/heads/main/Uninstall.ps1) there automatically. It restores the original game files and keeps your saves, preferences, backups and scripts. If the script is missing, download it separately or run setup again.
+The installer puts [Uninstall.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Uninstall.ps1) there automatically. It restores the original game files and keeps your saves, preferences, backups and scripts. If the script is missing, download it separately or run setup again.
 
 ## Check an installation
 
