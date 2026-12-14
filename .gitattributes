@@ -1,0 +1,4 @@
+* text=auto
+# The installer verifies the exact bytes of the restore script, including CRLF.
+/Install.ps1 -text
+/Uninstall.ps1 -text

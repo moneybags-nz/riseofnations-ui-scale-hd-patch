@@ -1,0 +1,185 @@
+#requires -Version 5.1
+# Exercise the two standalone PowerShell scripts in separate directories
+# against disposable copies of verified game files.
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version 3.0
+$ErrorActionPreference = 'Stop'
+$package = Split-Path -Parent $PSScriptRoot
+$files = (Get-Content -LiteralPath (Join-Path $package 'patch.json') -Raw | ConvertFrom-Json).files
+$required = 'riseofnations.exe','d3dgl.dll','Data/optionswin.xml','shaders/ps_global.hlsl','shaders/ps_fxaa.hlsl'
+if (Compare-Object -ReferenceObject $required -DifferenceObject $files.path -CaseSensitive) {
+    throw 'Unexpected patch manifest.'
+}
+$tempParent = (Resolve-Path -LiteralPath ([IO.Path]::GetTempPath())).ProviderPath.TrimEnd('\')
+# Leave room for the installer's staging names under long sandbox temp paths.
+$temp = Join-Path $tempParent ('RoN-' + [Guid]::NewGuid().ToString('N').Substring(0,16))
+$game = Join-Path $temp ([char]0x00E9 + '\Rise of Nations')
+$patch = Join-Path $game 'UIScale'
+$backups = Join-Path $patch 'original'
+$install = Join-Path $temp 'setup\Install.ps1'
+$remove = Join-Path $temp 'removal\Uninstall.ps1'
+$localRemove = Join-Path $patch 'Uninstall.ps1'
+$notes = Join-Path $game 'notes.txt'
+
+function Get-FileDigest([string]$Path) {
+    if ([IO.File]::Exists($Path)) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
+    else { 'missing' }
+}
+
+function Get-FixtureDigests {
+    Get-FileDigest $notes
+    Get-FileDigest $localRemove
+    foreach ($file in $files) {
+        Get-FileDigest (Join-Path $game $file.path)
+        Get-FileDigest (Join-Path $backups $file.path)
+    }
+}
+
+function Assert-Fixture([string]$Mode) {
+    foreach ($file in $files) {
+        $expected = $file.original
+        if ($Mode -eq 'HD' -and $null -ne $file.hd) { $expected = $file.hd.patched }
+        elseif ($Mode -ne 'Original') { $expected = $file.patched }
+        if ((Get-FileDigest (Join-Path $game $file.path)) -ne $expected) {
+            throw "Unexpected $Mode contents in $($file.path)."
+        }
+        $backup = Get-FileDigest (Join-Path $backups $file.path)
+        if ($backup -ne $file.original -and ($backup -ne 'missing' -or $expected -ne $file.original)) {
+            throw "Invalid $Mode backup for $($file.path)."
+        }
+    }
+    if ($Mode -ne 'Original' -and (Get-FileDigest $localRemove) -ne (Get-FileDigest $remove)) {
+        throw 'The standalone uninstaller was not installed correctly.'
+    }
+    if ((Get-Content -LiteralPath $notes -Raw) -ne 'keep this file') {
+        throw 'Unrelated game data changed.'
+    }
+    if ([IO.Directory]::Exists($patch)) {
+        $originalExe = Join-Path $backups 'riseofnations.exe'
+        foreach ($exe in (Get-ChildItem -LiteralPath $patch -Filter '*.exe' -Recurse -File)) {
+            if ($exe.FullName -ne $originalExe) { throw 'The installer deployed an unexpected executable.' }
+        }
+    }
+}
+
+function Invoke-SetupTest([string]$Mode, [string]$Reject, [switch]$Standalone) {
+    $scriptPath = $install
+    $options = @{ GamePath = $game; Quiet = $true }
+    if ($Mode -eq 'Original') {
+        $scriptPath = if ($Standalone) { $remove } else { $localRemove }
+    } elseif ($Mode -eq 'ScaleOnly') {
+        $options.ScaleOnly = $true
+    }
+    if (-not [IO.File]::Exists($scriptPath)) { throw "Missing test script $scriptPath." }
+    if ($Reject) { $before = (Get-FixtureDigests) -join ',' }
+    $failure = $null
+    try { & $scriptPath @options } catch { $failure = $_.Exception.Message }
+    if ($Reject) {
+        if (!$failure) { throw "Unexpected success for $Reject." }
+        if (((Get-FixtureDigests) -join ',') -ne $before) { throw "Files changed after $Reject." }
+        Write-Host "Safely refused $Reject."
+    } else {
+        if ($failure) { throw "$Mode mode failed. $failure" }
+        Assert-Fixture $Mode
+        Write-Host "$Mode files verified."
+    }
+}
+
+function Test-SetupPrompts {
+    # Keep every interactive choice in this fixture. Even a changed prompt
+    # must never accidentally target the real installation.
+    $answers = [Collections.Generic.Queue[string]]::new()
+    foreach ($reply in ('', '1', '2', 'n', 'y')) { $answers.Enqueue($reply) }
+    function Read-Host([string]$Prompt) { return $answers.Dequeue() }
+    & $install -GamePath $game 6>$null
+    Assert-Fixture Original
+    & $install -GamePath $game 6>$null
+    Assert-Fixture HD
+    & $install -GamePath $game 6>$null
+    Assert-Fixture ScaleOnly
+    & $localRemove -GamePath $game 6>$null
+    Assert-Fixture ScaleOnly
+    & $localRemove -GamePath $game 6>$null
+    Assert-Fixture Original
+    if ($answers.Count) { throw 'Setup skipped a prompt.' }
+    Write-Host 'Menu choices, cancellation and restore confirmation passed.'
+}
+
+if (Test-Path -LiteralPath $temp) { throw 'Test directory already exists.' }
+[void][IO.Directory]::CreateDirectory($temp)
+Push-Location -LiteralPath $temp
+try {
+    foreach ($scriptPath in ($install, $remove)) {
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($scriptPath))
+        [IO.File]::Copy((Join-Path $package ([IO.Path]::GetFileName($scriptPath))),$scriptPath)
+    }
+    foreach ($file in $files) {
+        $source = Join-Path (Join-Path $package 'original') $file.path
+        if (-not [IO.File]::Exists($source)) { $source = Join-Path (Split-Path -Parent $package) $file.path }
+        if ((Get-FileDigest $source) -ne $file.original) { throw "Need verified original $($file.path)." }
+        $target = Join-Path $game $file.path
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
+        [IO.File]::Copy($source, $target)
+    }
+    [IO.File]::WriteAllText($notes, 'keep this file')
+    Assert-Fixture Original
+    Invoke-SetupTest ScaleOnly
+    Invoke-SetupTest Original
+    Invoke-SetupTest HD
+    Invoke-SetupTest HD
+    [IO.File]::Move($localRemove,(Join-Path $temp 'removed-hd.bin'))
+    Invoke-SetupTest HD
+    [IO.File]::WriteAllText($localRemove, 'unrelated tool')
+    Invoke-SetupTest ScaleOnly 'unrelated Uninstall.ps1'
+    [IO.File]::Move($localRemove,(Join-Path $temp 'unrelated.bin'))
+    Invoke-SetupTest HD
+    Invoke-SetupTest ScaleOnly
+    [IO.File]::Move($localRemove,(Join-Path $temp 'removed-scale.bin'))
+    Invoke-SetupTest ScaleOnly
+    Write-Host 'Missing uninstaller repaired in both modes.'
+    Invoke-SetupTest HD
+
+    # Keep the final shader readable but deny replacement to exercise recovery.
+    $shader = Join-Path $game 'shaders\ps_fxaa.hlsl'
+    $lock = [IO.File]::OpenRead($shader)
+    try { Invoke-SetupTest Original 'locked shader' } finally { $lock.Dispose() }
+    $saved = [IO.File]::ReadAllBytes($shader)
+    [IO.File]::WriteAllText($shader, 'local modification')
+    Invoke-SetupTest ScaleOnly 'unknown game hash on install'
+    Invoke-SetupTest Original 'unknown game hash on uninstall'
+    [IO.File]::WriteAllBytes($shader, $saved)
+
+    $backup = Join-Path $backups 'shaders\ps_fxaa.hlsl'
+    $savedBackup = Join-Path $temp 'saved-backup.hlsl'
+    [IO.File]::Move($backup, $savedBackup)
+    Invoke-SetupTest Original 'missing backup'
+    [IO.File]::WriteAllText($backup, 'broken backup')
+    Invoke-SetupTest Original 'corrupt backup'
+    Invoke-SetupTest HD 'corrupt backup on reinstall'
+    [IO.File]::Copy($savedBackup, $backup, $true)
+
+    Invoke-SetupTest Original
+    Invoke-SetupTest Original -Standalone
+    Invoke-SetupTest ScaleOnly
+    Invoke-SetupTest Original
+
+    # The downloaded uninstaller also works if only the backups remain.
+    Invoke-SetupTest HD
+    [IO.File]::Move($localRemove,(Join-Path $temp 'tool-copy.bin'))
+    Invoke-SetupTest Original -Standalone
+    Test-SetupPrompts
+    if (Get-ChildItem -LiteralPath $game -Recurse -File | Where-Object { $_.Extension -in '.tmp','.undo' }) {
+        throw 'Unexpected staging or rollback files left behind.'
+    }
+    Write-Host 'Installer integration tests passed.'
+} finally {
+    Pop-Location
+    $resolved = (Resolve-Path -LiteralPath $temp).ProviderPath
+    if ($resolved -ne $temp -or [IO.Path]::GetDirectoryName($resolved) -ne $tempParent -or
+        ([IO.File]::GetAttributes($resolved) -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Refusing cleanup of unexpected test directory $resolved."
+    }
+    Remove-Item -LiteralPath $resolved -Recurse -Force
+}

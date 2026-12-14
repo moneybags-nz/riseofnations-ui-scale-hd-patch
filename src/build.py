@@ -1,0 +1,449 @@
+"""Build a small, version-locked delta. Never write to the installed game."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import struct
+
+import keystone
+import pefile
+
+import ronmenu
+import diplomacy
+import heading
+import hd_counters
+import bloom
+
+OUT = Path(__file__).resolve().parents[1]
+ROOT = OUT.parent
+EXE, DLL, XML = "riseofnations.exe", "d3dgl.dll", "Data/optionswin.xml"
+WORLD, FXAA = "shaders/ps_global.hlsl", "shaders/ps_fxaa.hlsl"
+STOCK = {
+    EXE: "30478A44B577CB11EBCBBBF53D3E93BA02FD2AACF3BDEFA6552C9B6449625079",
+    DLL: "D1ADDB9096CF9DD0F8F7D54C8F1A80F19B22E58B92C9AF4089689E1500F036DA",
+    XML: "CA92401198A294BEBAA986A4D78CD73591F7A4F90E1D421FA821E84E32B02F2D",
+    WORLD: "D06CBD0AFC66D9DDCB83AB86343B2AF5351471AEDB367270C12194F497DAD0FC",
+    FXAA: "383204E4D0DBD1F77FFB60788D57CDB9F4CAB17B61874D38BAAE1F5CB476F096",
+}
+PREVIOUS = {
+    EXE: ["0532ABFF6F7FDE379D1E3794466793C91D50180558B451833BD8586E7866D4F1",
+          "A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6"],
+    DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
+          "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],
+    XML: ["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],
+}
+SCALES = (100, 125, 150, 175, 200)
+KEY = "UI Scale\0".encode("utf-16le")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest().upper()
+
+
+def original(name):
+    for f in (ROOT / name, OUT / "original" / name):
+        if f.is_file():
+            data = f.read_bytes()
+            if digest(data) == STOCK[name]:
+                return data
+    raise ValueError(f"Expected the original June 2024 Steam file {name}")
+
+
+def align(n, unit):
+    return (n + unit - 1) // unit * unit
+
+
+class Image:
+    """Append one read/execute section and redirect only verified instructions.
+
+    Addresses below use the preferred bases from the shipping link maps.
+    Relative branches and call/pop references work with ASLR. No changes
+    to import tables, base relocations or existing section permissions.
+    """
+    def __init__(self, name, start):
+        self.data = bytearray(original(name))
+        self.pe = p = pefile.PE(data=bytes(self.data), fast_load=True)
+        opt = p.OPTIONAL_HEADER
+        self.base = opt.ImageBase
+        self.start = start
+        self.changes = []
+        self.code = bytearray()
+        self.used = set()
+        self.ks = keystone.Ks(keystone.KS_ARCH_X86, keystone.KS_MODE_32)
+        p.parse_data_directories(directories=[5])
+        self.relocs = {self.base + e.rva for page in p.DIRECTORY_ENTRY_BASERELOC
+                       for e in page.entries if e.type}
+        if (start != self.base + opt.SizeOfImage or p.FILE_HEADER.Machine != 0x14C
+                or opt.DATA_DIRECTORY[4].Size or p.get_overlay_data_start_offset()):
+            raise ValueError("Unexpected PE layout")
+
+    def add(self, va, binary):
+        i = va - self.start
+        region = range(i, i + len(binary))
+        if i < 0 or region.stop > 4096 or self.used.intersection(region):
+            raise ValueError(f"Overlapping section data at {va:x}")
+        self.used.update(region)
+        if region.stop > len(self.code):
+            self.code.extend(bytes(region.stop - len(self.code)))
+        self.code[i:region.stop] = binary
+
+    def asm(self, va, source):
+        binary, _ = self.ks.asm(source, va, as_bytes=True)
+        if not binary:
+            raise ValueError(f"Assembly failed at {va:x}")
+        self.add(va, binary)
+
+    def edit(self, offset, data):
+        if offset < 0 or offset > len(self.data):
+            raise ValueError("Offset out of range")
+        self.data[offset:offset + len(data)] = data
+        self.changes.append((offset, bytes(data)))
+
+    def replace(self, va, old, new):
+        offset = self.pe.get_offset_from_rva(va - self.base)
+        if (len(old) != len(new) or self.data[offset:offset + len(old)] != old
+                or self.relocs.intersection(range(va - 3, va + len(new)))):
+            raise ValueError(f"Unexpected bytes or relocation at {va:x}")
+        self.edit(offset, new)
+
+    def hook(self, address, target, original, kind="jmp"):
+        branch = {"jmp": b"\xe9", "call": b"\xe8"}[kind]
+        ins = branch + struct.pack("<i", target - address - 5)
+        self.replace(address, original, ins.ljust(len(original), b"\x90"))
+
+    def finish(self):
+        p = self.pe
+        opt, header = p.OPTIONAL_HEADER, p.FILE_HEADER
+        pos = p.sections[-1].get_file_offset() + 40
+        if pos + 40 > opt.SizeOfHeaders or any(self.data[pos:pos+40]):
+            raise ValueError("No unused section header")
+        size = align(len(self.code), opt.FileAlignment)
+        rva = self.start - self.base
+        section = struct.pack("<8s8I", b".uiscale", len(self.code), rva, size,
+                              len(self.data), 0, 0, 0, 0x60000020)
+        self.edit(pos, section)
+        self.edit(header.get_field_absolute_offset("NumberOfSections"),
+                  struct.pack("<H", header.NumberOfSections + 1))
+        self.edit(opt.get_field_absolute_offset("SizeOfCode"),
+                  struct.pack("<I", opt.SizeOfCode + size))
+        self.edit(opt.get_field_absolute_offset("SizeOfImage"),
+                  struct.pack("<I", align(rva + len(self.code), opt.SectionAlignment)))
+        self.edit(len(self.data), self.code.ljust(size, b"\0"))
+        built = pefile.PE(data=bytes(self.data), fast_load=True)
+        if built.sections[-1].get_data()[:len(self.code)] != self.code:
+            raise ValueError("Failed PE section round trip")
+        return bytes(self.data), sorted(self.changes)
+
+
+def read_index(image, addr, key, constructor, get):
+    # String(wchar_t const*) is a non-owning 20-byte view. The two
+    # prefs2_get builds take ECX = key, EDX = default. Disable writing on
+    # read. An invalid/missing percent must resolve to the native scale.
+    image.add(key, KEY)
+    image.asm(addr, f"""
+        call {addr + 5}
+        pop eax
+        add eax, {key - addr - 5}
+        sub esp, 20
+        mov ecx, esp
+        push eax
+        call {constructor}
+        mov ecx, esp
+        mov edx, 100
+        push 0
+        push 0
+        call {get}
+        add esp, 28
+        sub eax, 100
+        cmp eax, 100
+        ja invalid
+        xor edx, edx
+        mov ecx, 25
+        div ecx
+        test edx, edx
+        jnz invalid
+        ret
+    invalid:
+        xor eax, eax
+        ret
+    """)
+
+
+# ECX = GraphSys. Compute the largest index fitting a 1024 by 720 UI.
+# A 25% step needs 256 more horizontal and 180 more vertical pixels.
+MAX_INDEX = """
+    mov eax, dword ptr [ecx + 0x2fc]
+    mov ecx, dword ptr [ecx + 0x2f8]
+    xor edx, edx
+    shr ecx, 8
+    push ecx
+    mov ecx, 180
+    div ecx
+    pop ecx
+    cmp eax, ecx
+    cmova eax, ecx
+    sub eax, 4
+    jnb positive
+    xor eax, eax
+positive:
+    mov edx, 4
+    cmp eax, edx
+    cmova eax, edx
+    ret
+"""
+
+
+def game(hd=False):
+    exe = Image(EXE, 0xFB4000)
+    read_index(exe, 0xFB4000, 0xFB4180, 0xA1EDD0, 0xA2B2A0)
+    assert all(len(label) == 15 for label in ronmenu.LABELS)
+    exe.add(0xFB4200, "".join(label + "\0" for label in ronmenu.LABELS).encode("utf-16le"))
+    # OptionsWinGraphics::do_save has finished validating the actual display
+    # mode. Recheck the available space in case both settings changed.
+    # The null-pane, no-confirmation call follows do_soft_reset's existing
+    # path for rebuilding at the current resolution, once per changed scale.
+    exe.asm(0xFB4080, """
+        push esi
+        mov esi, eax
+        call 0xfb4100
+        cmp esi, eax
+        cmova esi, eax
+        call 0xfb4000
+        cmp eax, esi
+        je done
+        call 0xfb4150
+        sub esp, 20
+        mov ecx, esp
+        push eax
+        call 0xa1edd0
+        mov ecx, esp
+        imul edx, esi, 25
+        add edx, 100
+        push 0
+        call 0xa2b050
+        add esp, 24
+        call 0xfb4000
+        cmp eax, esi
+        jne done
+        xor ecx, ecx
+        xor edx, edx
+        push 0
+        call 0x82dab0
+        add esp, 4
+    done:
+        pop esi
+        ret
+    """)
+    exe.asm(0xFB4100, f"""
+        call 0xfb4105
+        pop ecx
+        mov ecx, dword ptr [ecx - {0xFB4105 - 0xE335A0}]
+    """ + MAX_INDEX)
+    exe.asm(0xFB4150, f"""
+        call 0xfb4155
+        pop eax
+        add eax, {0xFB4180 - 0xFB4155}
+        ret
+    """)
+    ronmenu.build(exe.asm, exe.hook)
+
+    # Game::init_camera computes its distance table and zoom factor using
+    # screen width. Keep both based on physical pixels while the HUD scales.
+    # Preserve the native virtual width for legacy modes below 1024x720.
+    exe.asm(0xFB4300, """
+        mov eax, dword ptr [edx + 0x360]
+        cmp eax, dword ptr [edx + 0x2f8]
+        cmovb eax, dword ptr [edx + 0x2f8]
+        ret
+    """)
+    for site in (0x590CBD, 0x590D18):
+        exe.hook(site, 0xFB4300, bytes.fromhex("8b8260030000"), "call")
+
+    # IFaceRenderManager::flush_all. Linear sampling at enlarged tile edges
+    # mixes the magenta padding into the HUD. Request the game's point filter
+    # only for its interface atlas, restoring the original state immediately.
+    exe.hook(0x51FCC2, 0xFB4900, bytes.fromhex("ff75ec8b01ff5024"))
+    exe.asm(0xFB4900, f"""
+        call 0xfb4905
+        pop edx
+        mov edx, dword ptr [edx - {0xFB4905 - 0xE335A0}]
+        mov eax, dword ptr [ebp - 0x14]
+        push eax
+        push dword ptr [eax + 0x50]
+        cmp dword ptr [edx + 0x350], 0x3f800000
+        jbe submit
+        or dword ptr [eax + 0x50], 0x400000
+    submit:
+        push eax
+        mov eax, dword ptr [ecx]
+        call dword ptr [eax + 0x24]
+        pop edx
+        pop ecx
+        mov dword ptr [ecx + 0x50], edx
+        jmp 0x51fcca
+    """)
+    # At 200% the CPU's legacy half-pixel offset becomes a full pixel
+    # while the screen-space vertex shader still adds only half a pixel.
+    exe.hook(0x51B95C, 0xFB4980, bytes.fromhex("0f28d48b4518"), "call")
+    exe.asm(0xFB4980, f"""
+        mov eax, dword ptr [esp]
+        mov eax, dword ptr [eax + {0xE335A0 - 0x51B961}]
+        cmp dword ptr [eax + 0x350], 0x40000000
+        jb normal
+        mulss xmm0, xmm0
+    normal:
+        movaps xmm2, xmm4
+        mov eax, dword ptr [ebp + 0x18]
+        ret
+    """)
+    diplomacy.build(exe)
+    heading.build(exe)
+    if hd:
+        hd_counters.build(exe)
+    return exe.finish()
+
+
+def renderer(hd=False):
+    dll = Image(DLL, 0x10116000)
+    # add_clear_rect emits the black backing of the resource panel. It
+    # pre-scales all four corners, then VertStream::copy scales them again.
+    # Keep the vertices logical until the common copy step.
+    for site, reg, axis in [
+        (0x1002C44E, 0, 0x50), (0x1002C470, 0, 0x54),
+        (0x1002C4A5, 0, 0x50), (0x1002C4B2, 1, 0x54),
+        (0x1002C4DA, 3, 0x50), (0x1002C505, 0, 0x54),
+        (0x1002C528, 2, 0x50), (0x1002C53A, 1, 0x54),
+    ]:
+        mulss = bytes([0xf3, 0x0f, 0x59, 0x81 + reg * 8, axis, 3, 0, 0])
+        dll.replace(site, mulss, b"\x90" * 8)
+    read_index(dll, 0x10116100, 0x10116180, 0x10004A90, 0x100B2E90)
+    dll.asm(0x10116200, MAX_INDEX)
+    # D3D11Context::change_resolution runs after the intro even when skipped,
+    # and on every confirmed display change. Keep the swap chain at the real
+    # resolution. Use GraphSys' existing logical viewport and inverse mapping.
+    # ECX = GraphSys, EDX = width, ESI = height, XMM3 = 1.0.
+    dll.hook(0x1001B643, 0x10116000, bytes.fromhex("8991f8020000"))
+    dll.asm(0x10116000, """
+        mov dword ptr [ecx + 0x2f8], edx
+        mov dword ptr [ecx + 0x2fc], esi
+        movss dword ptr [ecx + 0x350], xmm3
+        movss dword ptr [ecx + 0x354], xmm3
+        push ebx
+        push edi
+        mov ebx, ecx
+        call 0x10116200
+        mov edi, eax
+        call 0x10116100
+        cmp eax, edi
+        cmova eax, edi
+        mov ecx, ebx
+        pop edi
+        pop ebx
+        mov edx, dword ptr [ecx + 0x2f8]
+        test eax, eax
+        jnz scale
+        movss xmm3, dword ptr [ecx + 0x350]
+        jmp 0x1001b649
+    scale:
+        add eax, 4
+        cvtsi2ss xmm3, eax
+        mov eax, 4
+        cvtsi2ss xmm2, eax
+        divss xmm3, xmm2
+        mov eax, edx
+        call 0x10116280
+        add ecx, 4
+        mov eax, esi
+        call 0x10116280
+        sub ecx, 4
+        jmp 0x1001b7d5
+    """)
+    # Compute each axis independently to fit every physical pixel even
+    # when the requested multiplier doesn't divide the resolution exactly.
+    # Buffer sizing truncates physical * reciprocal. Round the reciprocal
+    # upward by one float ULP only if that truncation would lose a pixel.
+    dll.asm(0x10116280, """
+        cvtsi2ss xmm0, eax
+        movaps xmm1, xmm0
+        divss xmm1, xmm3
+        cvttss2si eax, xmm1
+        mov dword ptr [ecx + 0x360], eax
+        cvtsi2ss xmm1, eax
+        movaps xmm2, xmm0
+        divss xmm2, xmm1
+        movss dword ptr [ecx + 0x350], xmm2
+        divss xmm1, xmm0
+        movss dword ptr [ecx + 0x358], xmm1
+        mulss xmm0, xmm1
+        cvttss2si eax, xmm0
+        cmp eax, dword ptr [ecx + 0x360]
+        jae exact
+        inc dword ptr [ecx + 0x358]
+    exact:
+        ret
+    """)
+    bloom.build(dll)
+    if hd:
+        import hd_font
+        hd_font.build(dll)
+    return dll.finish()
+
+
+def menu():
+    data = original(XML)
+    changed = ronmenu.xml(data)
+    i = changed.index(b'      <COMBOBOX name="ui_scale"')
+    insert = changed[i:i + len(changed) - len(data)]
+    if data[:i] + insert + data[i:] != changed:
+        raise ValueError("Expected a single menu insertion")
+    return changed, [(i, insert)]
+
+
+def shader(path):
+    data = original(path)
+
+    def source(name):
+        text = Path(__file__).with_name(name).read_text(encoding="ascii").strip("\n")
+        return (text + "\n").replace("\n", "\r\n").encode("ascii")
+
+    def at(anchor):
+        assert data.count(anchor) == 1
+        return data.index(anchor)
+
+    if path == WORLD:
+        sample = b"tex1 = TextureA.Sample(SamplerA, T0UV);\r\n"
+        edits = [(at(sample) + len(sample), source("world.hlsl"))]
+    elif path == FXAA:
+        edits = [(at(b"\treturn OUT;"), source("clarity.hlsl")),
+                 (at(b'#include "Fxaa3_11.inc"'), b"#define FXAA_PRESET 4\r\n")]
+    else:
+        raise ValueError(path)
+    for pos, buf in edits:
+        data = data[:pos] + buf + data[pos:]
+    return data, edits
+
+
+def variant(data, edits):
+    blocks = [{"offset": pos, "data": base64.b64encode(buf).decode("ascii")}
+              for pos, buf in edits]
+    return dict(patched=digest(data), size=len(data), blocks=blocks)
+
+
+def manifest():
+    files = []
+    for path, build in ((EXE, game), (DLL, renderer), (XML, menu), (WORLD, None), (FXAA, None)):
+        regular = variant(*build()) if build else variant(original(path), [])
+        hd = None
+        if path == EXE:
+            hd = variant(*game(hd=True))
+        elif path == DLL:
+            hd = variant(*renderer(hd=True))
+        elif path in (WORLD, FXAA):
+            hd = variant(*shader(path))
+        files.append(dict(path=path, original=STOCK[path], previous=PREVIOUS.get(path, []),
+                          hd=hd, **regular))
+    return {"files": files}
+
+
+if __name__ == "__main__":
+    (OUT / "patch.json").write_text(json.dumps(manifest(), indent=2) + "\n", encoding="ascii")

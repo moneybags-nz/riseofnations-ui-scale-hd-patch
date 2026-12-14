@@ -1,0 +1,12 @@
+# Private files created when this checkout is inside the game directory.
+/original/
+*.exe
+*.dll
+*.tmp
+*.undo
+*.zip
+
+# Local Python tooling
+.venv/
+__pycache__/
+*.py[cod]

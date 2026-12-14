@@ -1,0 +1,222 @@
+"""Exercise the patched renderer, game's hit testing and camera reads on x86."""
+import base64
+import json
+import struct
+
+import pefile
+from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
+from unicorn.x86_const import (
+    UC_X86_REG_EAX as A, UC_X86_REG_ECX as C, UC_X86_REG_EDX as D,
+    UC_X86_REG_EBP as BP, UC_X86_REG_ESI as SI, UC_X86_REG_ESP as SP,
+    UC_X86_REG_EIP as IP, UC_X86_REG_XMM0 as X0,
+    UC_X86_REG_XMM2 as X2, UC_X86_REG_XMM3 as X3,
+)
+
+import build
+
+
+def viewport_checker(cpu, delta, graph, card, stack, put, get, run):
+    """Run the game's four tone mapper calls, stopping at the D3D device."""
+    ctx, device, table = graph + 0x4F0, graph + 0x4000, graph + 0x4100
+    flush, submit, rect = graph + 0x4300, graph + 0x4310, graph + 0x4320
+    put(graph, 0x100E5084 + delta)
+    put(graph + 0x840, 0x100E5C78 + delta)
+    put(0x100FB39C + delta, card)
+    put(get(card) + 0x18, flush)
+    put(ctx + 0x14, device)
+    put(device, table)
+    put(table + 0xB0, submit)
+    cpu.mem_write(flush, b"\xc3")
+    cpu.mem_write(submit, b"\xc2\x0c\x00")
+    calls = []
+
+    def capture(uc, addr, size, user):
+        if addr == flush:
+            assert uc.reg_read(C) == card
+            calls.append("flush")
+        else:
+            sp = uc.reg_read(SP)
+            assert (get(sp + 4), get(sp + 8)) == (device, 1)
+            calls.append(struct.unpack("<6f", uc.mem_read(get(sp + 12), 24)))
+
+    for addr in (flush, submit):
+        cpu.hook_add(UC_HOOK_CODE, capture, begin=addr, end=addr)
+
+    def check(w, h, lw, lh):
+        cpu.mem_write(graph + 0x868, struct.pack("<4h", 0, lw, 0, lh))
+        cpu.mem_write(ctx + 0x2F4, struct.pack("<4h", 0, w, 0, h))
+        # Retain the viewport cache across passes, including at 200%.
+        for start, stop, frame_size, width, height in (
+            (0x10044B30, 0x10044B7E, 0x24, 512, 512),
+            (0x10044CA0, 0x10044CDF, 0x20, w, h),
+            (0x10044DE0, 0x10044E48, 0x2C, w // 2, h // 2),
+            (0x10045040, 0x1004507E, 0x18, w, h),
+        ):
+            calls.clear()
+            cpu.reg_write(C, graph + 0x4400)
+            run(start, stop)
+            assert cpu.reg_read(SP) == stack - frame_size
+            assert calls == ["flush", (0, 0, width, height, 0, 1)], (
+                hex(start), w, h, lw, lh, calls)
+
+        # A regular caller must still get logical clipping and the game's
+        # one-pixel expansion on scaled rectangles.
+        calls.clear()
+        cpu.mem_write(rect, struct.pack("<4h", 0, 64, 0, 64))
+        put(stack, 0x1001A660 + delta)
+        put(stack + 4, rect)
+        cpu.reg_write(C, ctx)
+        cpu.reg_write(X2, 0)
+        cpu.reg_write(X3, 0x3F800000)
+        run(0x1001A350, 0x1001A660)
+        assert cpu.reg_read(SP) == stack + 8
+        sx, sy = struct.unpack("<ff", cpu.mem_read(graph + 0x350, 8))
+        pad = int(sx != 1 and sy != 1)
+        assert calls == ["flush", (0, 0, int(64*sx) + pad, int(64*sy) + pad, 0, 1)]
+
+    return check
+
+
+def check_package(hd):
+    manifest = json.loads((build.OUT / "patch.json").read_text(encoding="ascii"))
+    assert manifest == build.manifest()
+    result = {}
+    for f in manifest["files"]:
+        name = f["path"]
+        if hd and f["hd"]:
+            f = f["hd"]
+        data = bytearray(build.original(name))
+        for block in f["blocks"]:
+            i = block["offset"]
+            patch = base64.b64decode(block["data"])
+            data[i:i + len(patch) if name in (build.EXE, build.DLL) else i] = patch
+        assert len(data) == f["size"] and build.digest(data) == f["patched"]
+        result[name] = bytes(data)
+    return result
+
+
+def exercise(package, delta, hd):
+    cpu = Uc(UC_ARCH_X86, UC_MODE_32)
+    reg, setreg = cpu.reg_read, cpu.reg_write
+    for name in (build.EXE, build.DLL):
+        p = pefile.PE(data=package[name], fast_load=True)
+        p.parse_data_directories(directories=[5])
+        base = p.OPTIONAL_HEADER.ImageBase + delta
+        cpu.mem_map(base, p.OPTIONAL_HEADER.SizeOfImage)
+        cpu.mem_write(base, p.get_memory_mapped_image(ImageBase=base))
+        p.close()
+
+    graph, buf, point, frame, stack = 0x2000000, 0x2001800, 0x2002000, 0x2005000, 0x200E000
+    cpu.mem_map(graph, 0x10000)
+
+    def put(addr, n):
+        cpu.mem_write(addr, struct.pack("<I", n & 0xFFFFFFFF))
+
+    def get(addr):
+        return struct.unpack("<I", cpu.mem_read(addr, 4))[0]
+
+    def run(start, stop):
+        setreg(SP, stack)
+        setreg(BP, frame)
+        cpu.emu_start(start + delta, stop + delta, count=2000)
+        assert reg(IP) == stop + delta, hex(reg(IP))
+
+    for pointer in (0xE335A0, 0x100FB360, 0x100FB3A0):
+        put(pointer + delta, graph)
+
+    # Only stub the renderer's file access. Run the real string constructor.
+    def prefs(uc, addr, size, user):
+        assert cpu.mem_read(get(reg(C)), len(build.KEY)) == build.KEY
+        assert reg(D) == 100 and get(reg(SP) + 4) == get(reg(SP) + 8) == 0
+        setreg(A, pref & 0xFFFFFFFF)
+        setreg(C, 0)
+        setreg(D, 0)
+
+    reader = 0x100B2E90 + delta
+    cpu.mem_write(reader, b"\xc3")
+    cpu.hook_add(UC_HOOK_CODE, prefs, begin=reader, end=reader)
+    # Stand in for set_render_state(this, state). Check flags during and
+    # after submission. The patch must leave the shared state unchanged.
+    card, vtable, state, submit = graph + 0x3000, graph + 0x3400, graph + 0x3800, graph + 0x3C00
+    put(card, vtable)
+    put(vtable + 0x24, submit)
+    put(state + 0x50, 0x84)
+    put(frame - 0x14, state)
+    cpu.mem_write(submit, b"\xc2\x04\x00")
+    def check_state(uc, addr, size, user):
+        assert reg(C) == card and get(reg(SP) + 4) == state
+        assert get(state + 0x50) == (0x400084 if scale > 100 else 0x84)
+    cpu.hook_add(UC_HOOK_CODE, check_state, begin=submit, end=submit)
+    check_viewports = viewport_checker(cpu, delta, graph, card, stack, put, get, run)
+    n = 0
+    for w, h in [(1024, 720), (1280, 899), (1280, 900), (1366, 768), (1600, 900),
+                 (1920, 1080), (2240, 1260), (2560, 1440), (3440, 1440), (3840, 2160),
+                 (5120, 2880), (1537, 1081), (2573, 1451), (7680, 4320)]:
+        for pref in (0, -25, 125, 150, 175, 200, 100, 152, 9999):
+            n += 1
+            desired = pref if pref in build.SCALES else 100
+            scale = min(desired, w // 256 * 25, h // 180 * 25)
+            lw, lh = w * 100 // scale, h * 100 // scale
+            setreg(C, graph)
+            setreg(D, w)
+            setreg(SI, h)
+            run(0x1001B63B, 0x1001B7D5)
+            assert reg(SP) == stack and reg(SI) == h
+            assert (get(graph + 0x2F8), get(graph + 0x2FC)) == (w, h)
+            assert (get(graph + 0x360), get(graph + 0x364)) == (lw, lh)
+            put(frame - 0xCC, buf)
+            put(frame - 0xD8, w)
+            run(0x1001B91A, 0x1001B963)
+            assert (get(buf + 0x14), get(buf + 0x18)) == (lw, lh)
+            setreg(C, card)
+            run(0x51FCC2, 0x51FCCA)
+            assert get(state + 0x50) == 0x84 and reg(SP) == stack
+            run(0x51B954, 0x51B962)
+            assert reg(X0) & 0xFFFFFFFF == (0x3E800000 if scale == 200 else 0x3F000000)
+            # Black HUD background stays in logical coordinates until copy.
+            put(0x10107890 + delta, buf + 0x100)
+            cpu.mem_write(point, struct.pack("<4h", 17, 147, 22, 146))
+            setreg(A, point)
+            run(0x1002C41C, 0x1002C562)
+            assert [struct.unpack("<ff", cpu.mem_read(buf + 0x100 + i*16, 8))
+                    for i in range(4)] == [(17,22),(147,22),(17,146),(147,146)]
+            for site in (0x590CBD, 0x590D18):
+                setreg(D, graph)
+                run(site, site + 6)
+                assert reg(A) == w and reg(SP) == stack
+
+            # D3D11VertStream::copy and SysMessageHandler::OnLButtonDown.
+            for x, y in [(0, 0), (lw // 2, lh // 2), (lw - 1, lh - 1)]:
+                cpu.mem_write(point, struct.pack("<ff", x + 0.5, y + 0.5))
+                setreg(D, point)
+                setreg(SI, point + 20)
+                put(frame - 0x18, -4)
+                run(0x10047271, 0x100472A9)
+                px, py = struct.unpack("<ff", cpu.mem_read(point + 16, 8))
+                assert 0 <= px < w and 0 <= py < h
+                put(frame + 12, int(px))
+                put(frame + 16, int(py))
+                run(0x549635, 0x54966C)
+                assert (get(frame + 12), get(frame + 16)) == (x, y)
+            put(frame + 12, w - 1)
+            put(frame + 16, h - 1)
+            run(0x549635, 0x54966C)
+            assert (get(frame + 12), get(frame + 16)) == (lw - 1, lh - 1)
+            check_viewports(w, h, lw, lh)
+    print(f"{n} renderer/input/bloom cases passed at relocation delta {delta:#x}")
+    build.diplomacy.exercise(cpu, delta)
+    build.heading.exercise(cpu, delta)
+    if hd:
+        import hd_font
+        hd_font.exercise(cpu, delta)
+
+
+def test_scale():
+    for hd in (False, True):
+        package = check_package(hd)
+        for delta in (0, 0x4000000):
+            exercise(package, delta, hd)
+
+
+if __name__ == "__main__":
+    test_scale()
