@@ -1,10 +1,10 @@
-# Rise of Nations: Extended Edition — UI Scale & HD Patch
+# 🏛️ Rise of Nations: Extended Edition — UI Scale & HD Patch
 
 Make the interface easier to read on high-resolution displays without changing the camera’s view of the map. This unofficial patch adds **UI Scale** to **Options → Graphics** and lets you choose whether to enable sharper text and world rendering.
 
 **Windows · Steam build 14787288 · Windows PowerShell 5.1 or PowerShell 7**
 
-[Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [Uninstall instructions](#uninstall)
+[📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [↩️ Uninstall instructions](#uninstall)
 
 ## Install
 
@@ -38,10 +38,10 @@ After changing the display resolution, reopen Graphics to refresh the list. Choo
 
 ## What the patch changes
 
-- **Interface and mouse input.** Menus, the HUD, labels, Diplomacy and Negotiations scale together. Click positions follow the interface. The map retains its original field of view.
-- **HUD and effects.** Both modes address seams between interface tiles, clipped notices and the resource panel background. Bloom stays aligned with building previews and world highlights.
-- **HD text.** The game draws larger glyphs and uses a scalable bold font for resource totals and income. The population and city counters retain their original artwork.
-- **HD world.** The shaders preserve more texture detail at a distance and increase local contrast when zoomed in. Enabling **Anti-Aliasing** adds a longer FXAA edge search and a mild detail filter before the HUD is drawn.
+- 🖱️ **Interface and mouse input.** Menus, the HUD, labels, Diplomacy and Negotiations scale together. Click positions follow the interface. The map retains its original field of view.
+- ✨ **HUD and effects.** Both modes address seams between interface tiles, clipped notices and the resource panel background. Bloom stays aligned with building previews and world highlights.
+- 🔤 **HD text.** The game draws larger glyphs and uses a scalable bold font for resource totals and income. The population and city counters retain their original artwork.
+- 🌍 **HD world.** The shaders preserve more texture detail at a distance and increase local contrast when zoomed in. Enabling **Anti-Aliasing** adds a longer FXAA edge search and a mild detail filter before the HUD is drawn.
 
 The HD mode uses the game’s existing artwork and models. It can increase GPU and memory use. The new scale label is in English. Multiplayer compatibility is untested.
 
