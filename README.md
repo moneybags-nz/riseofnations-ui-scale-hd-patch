@@ -1,17 +1,19 @@
 # 🏛️ Rise of Nations: Extended Edition — UI Scale & HD Patch
 
-Make the interface easier to read on high-resolution displays without changing the camera’s view of the map. This unofficial patch adds **UI Scale** to **Options → Graphics** and lets you choose whether to enable sharper text and world rendering.
+Is the **UI too small** on your 1440p or 4K monitor? This unofficial UI scaling patch for **Rise of Nations: Extended Edition** enlarges the HUD, menus and text without lowering the game resolution or changing the map zoom.
 
-**Windows · Steam build 14787288 · Windows PowerShell 5.1 or PowerShell 7**
+Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. You can also enable HD text and graphics for sharper resource counters and more detail on the map.
 
-[📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [↩️ Uninstall instructions](#uninstall)
+**Compatibility** · Windows · Steam build 14787288 · Windows PowerShell 5.1 or PowerShell 7
+
+[📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [🔐 Release notes and checksums](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest) · [↩️ Uninstall instructions](#uninstall)
 
 ## Install
 
-1. Close Rise of Nations. Download **Install.ps1** or extract the ZIP. The installer contains everything needed to apply the patch.
-2. Open PowerShell in the folder containing the script and run `.\Install.ps1`.
-3. Check the detected Steam folder and choose a mode from the table below. Press Enter without a selection to cancel.
-4. Start the game, open **Options → Graphics → UI Scale**, select a percentage and click **OK**. The dropdown sits below **Highlight units behind structures**.
+1. Close Rise of Nations. Download **Install.ps1** from the latest release. If you prefer the ZIP, extract it first.
+2. Open PowerShell in the folder containing `Install.ps1` and run `.\Install.ps1`.
+3. Check the detected Steam folder and choose a mode below. Press Enter without a selection to cancel.
+4. Start the game and open **Options → Graphics**. Find **UI Scale** below **Highlight units behind structures**, select a percentage and click **OK**.
 
 | Choice | What changes |
 | --- | --- |
@@ -20,30 +22,46 @@ Make the interface easier to read on high-resolution displays without changing t
 
 Run the installer again to switch modes or replace a missing uninstaller. **Keep the game’s `UIScale\original` folder.** It holds the verified originals needed to restore the game.
 
-The scripts are unsigned and leave your PowerShell security settings unchanged. Review the [installer source](Install.ps1) before running it. If your device restricts scripts, follow its PowerShell policy.
+The scripts are unsigned and leave PowerShell settings unchanged. Review the [installer source](Install.ps1) and follow your device’s script policy.
 
-## Choose a scale
+<a name="choose-a-scale"></a>
 
-The menu offers **100%, 125%, 150%, 175% and 200%**. It only shows sizes that leave at least 1024 × 720 logical pixels for the interface. At 2560 × 1440, try **150%** first.
+## UI scaling at 1080p, 1440p and 4K
 
-| Display resolution | Largest available scale |
+Try **125% at 1080p**, **150% at 1440p** or **200% at 4K**. At 200% on a 3840 × 2160 display, the interface takes up the same proportion of the screen as it does at 1920 × 1080 with 100% scaling. The game world still renders at 4K.
+
+| Display resolution | Largest available UI scale |
 | --- | ---: |
 | 1366 × 768 | 100% |
 | 1600 × 900 | 125% |
-| 1920 × 1080 | 150% |
-| 2560 × 1440 | 200% |
-| 3840 × 2160 | 200% |
+| 1920 × 1080 (1080p) | 150% |
+| 2560 × 1080 (ultrawide) | 150% |
+| 2560 × 1440 (1440p) | 200% |
+| 3440 × 1440 (ultrawide) | 200% |
+| 3840 × 2160 (4K UHD) | 200% |
 
-After changing the display resolution, reopen Graphics to refresh the list. Choose **100%** to restore the original interface size. The game saves your choice in the `UI Scale` entry of `%APPDATA%\Microsoft Games\Rise of Nations\rise2.ini`.
+### Why can’t I select 200%?
+
+The game needs room for a 1024 × 720 interface after scaling. At 200%, that requires at least 2048 × 1440 pixels. The dropdown shows only the sizes that fit, in steps of 25 percentage points from 100% to 200%. After changing resolution, reopen Graphics to refresh the list.
+
+### Do I need to edit rise2.ini?
+
+No. Select a size in the Graphics menu and click **OK**. The game saves the `UI Scale` setting in `%APPDATA%\Microsoft Games\Rise of Nations\rise2.ini`. Select **100%** to return to the original interface size.
 
 ## What the patch changes
 
-- 🖱️ **Interface and mouse input.** Menus, the HUD, labels, Diplomacy and Negotiations scale together. Click positions follow the interface. The map retains its original field of view.
-- ✨ **HUD and effects.** Both modes address seams between interface tiles, clipped notices and the resource panel background. Bloom stays aligned with building previews and world highlights.
+- 🖱️ **Interface and mouse input.** Menus, the HUD, labels, Diplomacy and Negotiations scale together. Mouse clicks stay aligned with the controls.
+- ✨ **HUD and effects.** Both modes fix panel seams, clipped notices and the resource panel background. Bloom stays aligned with building previews and world highlights.
 - 🔤 **HD text.** The game draws larger glyphs and uses a scalable bold font for resource totals and income. The population and city counters retain their original artwork.
 - 🌍 **HD world.** The shaders preserve more texture detail at a distance and increase local contrast when zoomed in. Enabling **Anti-Aliasing** adds a longer FXAA edge search and a mild detail filter before the HUD is drawn.
 
-The HD mode uses the game’s existing artwork and models. It can increase GPU and memory use. The new scale label is in English. Multiplayer compatibility is untested.
+### Can I make the HUD bigger without changing the graphics?
+
+Yes. Choose **2 · UI scaling only** during installation. You can also switch to this mode later to turn off HD rendering while keeping your scale setting. HD uses the game’s existing artwork and models and can increase GPU and memory use.
+
+### Which editions are supported?
+
+The patch supports **Rise of Nations: Extended Edition (RoN:EE)** on **Steam for Windows, build 14787288**. The installer checks the game files and stops on an unsupported build. The new scale label is in English. Multiplayer compatibility is untested.
 
 ## Uninstall
 
@@ -63,7 +81,9 @@ Use `-Status` to check the current files without changing them. If Steam detecti
 
 For unattended use, supply both `-Quiet` and `-GamePath`. Quiet installation defaults to HD. Add `-ScaleOnly` for scaling alone. The uninstaller also accepts `-GamePath`, `-Status` and `-Quiet`. Quiet mode skips confirmation.
 
-The scripts check SHA-256 hashes before replacing files. They stop if the build is unsupported, a mod has changed a target file or a required backup is missing or damaged. A Steam update or file verification can undo the patch. Check the installed version and keep your original backups.
+### Why is UI Scale missing after a Steam update?
+
+Steam updates and file verification can replace patched files. Run `.\Install.ps1 -Status` to check them. If the supported originals are back in place, rerun the installer. It checks SHA-256 hashes before replacing files and stops if it finds an unsupported build, a conflicting mod or a missing or damaged backup.
 
 ## Development
 
