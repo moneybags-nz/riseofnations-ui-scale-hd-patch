@@ -85,8 +85,9 @@ def exercise(cpu, delta):
         cpu.emu_start(start + delta, end + delta, count=2000)
         assert cpu.reg_read(UC_X86_REG_EIP) == end + delta
 
-    win, entries, frame, stack = 0x2007000, 0x2007800, 0x200A000, 0x200E000
-    source, storage, text = 0x2008000, 0x2008100, 0x2008200
+    graph = get(0xE335A0 + delta)
+    win, entries, frame, stack = graph + 0x7000, graph + 0x7800, graph + 0xA000, graph + 0xE000
+    source, storage, text = graph + 0x8000, graph + 0x8100, graph + 0x8200
     cpu.mem_map(0, 0x1000)  # x86 exception chain
     put(0xC8CD00 + delta, source - 0x10D24)
     put(win + 0x478, 8)

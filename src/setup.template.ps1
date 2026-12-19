@@ -177,6 +177,7 @@ try {
             $previous = @(
                 '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8' # v1.0.0
                 '0F659137D15A66B2C4BA2A401B1AE0BE8ACB2752A4D91CC8E1005AB7C2A6AD91' # v1.0.1
+                'C1B91F3FAA09111DA920D00B9B8ACBC6C2B570DEE65F693AFBBD91BE3D2EDEE0' # v1.0.2
             )
             if ($toolBefore -ne $expected -and $toolBefore -notin $previous) {
                 throw "A different script already exists at $tool. No files changed."

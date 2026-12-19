@@ -106,7 +106,9 @@ def exercise(package, delta, hd):
         cpu.mem_write(base, p.get_memory_mapped_image(ImageBase=base))
         p.close()
 
-    graph, buf, point, frame, stack = 0x2000000, 0x2001800, 0x2002000, 0x2005000, 0x200E000
+    # Exercise high-bit pointers to renderer objects and scratch buffers too.
+    graph = 0x02000000 + (delta & 0x80000000)
+    buf, point, frame, stack = graph + 0x1800, graph + 0x2000, graph + 0x5000, graph + 0xE000
     cpu.mem_map(graph, 0x10000)
 
     def put(addr, n):
@@ -240,7 +242,7 @@ def exercise(package, delta, hd):
 def test_scale():
     for hd in (False, True):
         package = check_package(hd)
-        for delta in (0, 0x4000000):
+        for delta in (0, 0x4000000, 0x80000000):
             exercise(package, delta, hd)
 
 

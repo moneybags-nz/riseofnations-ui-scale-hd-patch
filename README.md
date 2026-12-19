@@ -8,11 +8,11 @@ Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. Y
 
 [📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [🔐 Release notes and checksums](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest) · [↩️ Uninstall instructions](#uninstall)
 
-**New in v1.0.2** · In **Conquer the World**, campaign descriptions and nation bonuses now display in full when the UI scale is above 100%. You can keep your current scale.
+**New in v1.0.3** · On 64-bit Windows, both modes give Rise of Nations up to **4 GB of virtual address space**. This can help prevent the “Could not create buffer texture!” crash when the game approaches its previous 2 GB limit during long sessions.
 
-Both modes also include the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/) from v1.0.1. Keep using **Play** in Steam and the regular game launcher.
+Both modes retain the **Conquer the World** fix for clipped campaign descriptions and nation bonuses and the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/). Keep using **Play** in Steam and the regular game launcher.
 
-**Upgrading from v1.0.0 or v1.0.1?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer and choose your preferred mode. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
+**Upgrading from v1.0.0, v1.0.1 or v1.0.2?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer and choose your preferred mode. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
 
 ## Install
 
@@ -58,6 +58,7 @@ No. Select a size in the Graphics menu and click **OK**. The game saves the `UI 
 
 - 🖱️ **Interface and mouse input.** Menus, the HUD, labels, Diplomacy and Negotiations scale together. Mouse clicks stay aligned with the controls.
 - ✨ **HUD and effects.** Both modes fix panel seams, clipped notices and the resource panel background. Bloom stays aligned with building previews and world highlights.
+- **Memory during long games.** The patch enables [Large Address Aware](https://learn.microsoft.com/en-us/windows/win32/memory/memory-limits-for-windows-releases#memory-and-address-space-limits) in `riseofnations.exe`. This gives the renderer more room to create textures without reserving 4 GB of RAM or changing Windows settings.
 - 🔤 **HD text.** The game draws larger glyphs and uses a scalable bold font for resource totals and income. The population and city counters retain their original artwork.
 - 🌍 **HD world.** The shaders preserve more texture detail at a distance and increase local contrast when zoomed in. Enabling **Anti-Aliasing** adds a longer FXAA edge search and a mild detail filter before the HUD is drawn.
 

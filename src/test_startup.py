@@ -11,6 +11,7 @@ from test_scale import check_package
 def exercise(exe, delta):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     with pefile.PE(data=exe, fast_load=True) as pe:
+        assert pe.FILE_HEADER.Characteristics == 0x0122  # i386, executable, large address aware
         pe.parse_data_directories(directories=[5])
         base = pe.OPTIONAL_HEADER.ImageBase + delta
         cpu.mem_map(base, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -68,9 +69,9 @@ def exercise(exe, delta):
 def test_startup():
     for hd in (False, True):
         exe = check_package(hd)[build.EXE]
-        for delta in (0, 0x4000000):
+        for delta in (0, 0x4000000, 0x80000000):
             exercise(exe, delta)
-    print("Startup calls and fallbacks passed for both modes and bases.")
+    print("Large address flag, startup calls and fallbacks passed for both modes at three bases.")
 
 
 if __name__ == "__main__":
