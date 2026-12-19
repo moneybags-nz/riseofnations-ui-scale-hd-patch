@@ -32,6 +32,7 @@ python -m venv .venv
 ## Run the checks
 
 ```powershell
+.\.venv\Scripts\python.exe src/test_startup.py
 .\.venv\Scripts\python.exe src/test_menu.py
 .\.venv\Scripts\python.exe src/test_scale.py
 .\.venv\Scripts\python.exe src/test_counters.py
@@ -39,8 +40,15 @@ python -m venv .venv
 .\src\test_installer.ps1
 ```
 
-- The x86 tests run the patched code in memory at two load addresses. They check menus, saved settings, scale limits, input, camera width, Diplomacy, labels, glyphs, resource counters and the sequence of bloom viewports.
+- The startup test checks both modes at two load addresses, including missing Windows API lookups and a failed initialization call. For a live check, launch from Steam, click Play in the launcher and wait for the main menu. Exit using the menu and repeat.
+- The other x86 tests run the patched code in memory at two load addresses. They check menus, saved settings, scale limits, input, camera width, Diplomacy, labels, glyphs, resource counters and the sequence of bloom viewports.
 - The shader tests compile original and patched pixel shaders with the Windows Direct3D compiler and check that HUD shader bytecode stays unchanged.
 - The PowerShell tests use temporary copies of verified game files. They exercise both modes, repair and removal, interactive choices, cancellation, backup verification and rollback after a file is locked.
 
+To test an upgrade, put the two [v1.0.0 release scripts](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.0) in a separate folder and run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.0'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
+
 Before publishing, review the generated scripts and manifest. Keep game executables, DLLs and the entire `original\` directory out of commits.
+
+## Steam startup
+
+In both modes, `prepare_startup` makes one [Windows random number request](https://learn.microsoft.com/en-us/windows/win32/api/bcrypt/nf-bcrypt-bcryptgenrandom) before the game starts its multiplayer and Steam components. The game discards the result. This initializes the provider on the main thread, avoiding a [startup deadlock reported for this build](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/). The launcher, Steam client, overlay and multiplayer libraries remain unchanged.

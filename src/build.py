@@ -27,7 +27,9 @@ STOCK = {
 }
 PREVIOUS = {
     EXE: ["0532ABFF6F7FDE379D1E3794466793C91D50180558B451833BD8586E7866D4F1",
-          "A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6"],
+          "A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6",
+          "C4009409FD88D9E4B6DE5B330C45B5869E0208A03746B8944238792372212A97",
+          "22E9C07BECCB018A0BB8EA21C665904D6A1E78667A82C351B5E0CDAAF33D618B"],
     DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
           "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],
     XML: ["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],
@@ -193,8 +195,58 @@ positive:
 """
 
 
+def prepare_startup(exe):
+    """Initialize the Windows RNG before Steam and Party workers can race."""
+    # WinMain calls Main::main here. The latter starts crossplay and Steam
+    # immediately. Their first simultaneous uses of the random provider can
+    # deadlock in the Windows loader. Make one ordinary call on the main
+    # thread first, outside DLL initialization. Discard the four bytes.
+    site, entry, module, function = 0x5609D0, 0xFB4E00, 0xFB4E80, 0xFB4E90
+    after = site + 5
+    exe.hook(site, entry, bytes.fromhex("e81b030000"), "call")
+    exe.add(module, b"bcrypt.dll\0")
+    exe.add(function, b"BCryptGenRandom\0")
+    # Use the game's GetModuleHandleA import and GetProcAddress thunk.
+    # Party already imports bcrypt. Never load a new DLL by name. If a
+    # lookup or the optional call fails, continue into the original main.
+    # EBX holds the original return address for ASLR-relative references.
+    exe.asm(entry, f"""
+        push eax
+        push ecx
+        push edx
+        push ebx
+        mov ebx, dword ptr [esp + 16]
+        lea eax, [ebx + {module - after}]
+        push eax
+        call dword ptr [ebx + {0xAC50B0 - after}]
+        test eax, eax
+        jz done
+        lea edx, [ebx + {function - after}]
+        push edx
+        push eax
+        call dword ptr [ebx + {0xC8DC2C - after}]
+        test eax, eax
+        jz done
+        push 0
+        mov edx, esp
+        push 2
+        push 4
+        push edx
+        push 0
+        call eax
+        add esp, 4
+    done:
+        pop ebx
+        pop edx
+        pop ecx
+        pop eax
+        jmp 0x560cf0
+    """)
+
+
 def game(hd=False):
     exe = Image(EXE, 0xFB4000)
+    prepare_startup(exe)
     read_index(exe, 0xFB4000, 0xFB4180, 0xA1EDD0, 0xA2B2A0)
     assert all(len(label) == 15 for label in ronmenu.LABELS)
     exe.add(0xFB4200, "".join(label + "\0" for label in ronmenu.LABELS).encode("utf-16le"))

@@ -91,7 +91,7 @@ if (!$Quiet -and !$Status) {
     }
 }
 
-$files = (ConvertFrom-Json -InputObject '{"files":[{"path":"riseofnations.exe","original":"30478A44B577CB11EBCBBBF53D3E93BA02FD2AACF3BDEFA6552C9B6449625079","previous":["0532ABFF6F7FDE379D1E3794466793C91D50180558B451833BD8586E7866D4F1","A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6"],"hd":{"patched":"22E9C07BECCB018A0BB8EA21C665904D6A1E78667A82C351B5E0CDAAF33D618B"},"patched":"C4009409FD88D9E4B6DE5B330C45B5869E0208A03746B8944238792372212A97"},{"path":"d3dgl.dll","original":"D1ADDB9096CF9DD0F8F7D54C8F1A80F19B22E58B92C9AF4089689E1500F036DA","previous":["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06","12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],"hd":{"patched":"2D7AB5859D1AEB0CC34C89A9AEB11CD2DDD75C88B7BC4D15775F0EF272A865FF"},"patched":"E143292AE9EE2E3644AB91194D1586DFF26E138ABA2EC40FF8BC5F2C34C5E38B"},{"path":"Data/optionswin.xml","original":"CA92401198A294BEBAA986A4D78CD73591F7A4F90E1D421FA821E84E32B02F2D","previous":["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],"hd":null,"patched":"9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"},{"path":"shaders/ps_global.hlsl","original":"D06CBD0AFC66D9DDCB83AB86343B2AF5351471AEDB367270C12194F497DAD0FC","previous":[],"hd":{"patched":"0C1E96622A887B462B615CD4D3BCF63075A2DFAF7B9D880444B27C480F0C17D3"},"patched":"D06CBD0AFC66D9DDCB83AB86343B2AF5351471AEDB367270C12194F497DAD0FC"},{"path":"shaders/ps_fxaa.hlsl","original":"383204E4D0DBD1F77FFB60788D57CDB9F4CAB17B61874D38BAAE1F5CB476F096","previous":[],"hd":{"patched":"20F6D0CF9DBE06C2498FCF9AE2D4DE5458993FDAB573AE6E52F7AE6DF12F5D8F"},"patched":"383204E4D0DBD1F77FFB60788D57CDB9F4CAB17B61874D38BAAE1F5CB476F096"}]}').files
+$files = (ConvertFrom-Json -InputObject '{"files":[{"path":"riseofnations.exe","original":"30478A44B577CB11EBCBBBF53D3E93BA02FD2AACF3BDEFA6552C9B6449625079","previous":["0532ABFF6F7FDE379D1E3794466793C91D50180558B451833BD8586E7866D4F1","A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6","C4009409FD88D9E4B6DE5B330C45B5869E0208A03746B8944238792372212A97","22E9C07BECCB018A0BB8EA21C665904D6A1E78667A82C351B5E0CDAAF33D618B"],"hd":{"patched":"0AB1DCB3B797A00887E4DC93C4B6BBDD6F7B01B0572717A2D3DF614B705956A0"},"patched":"DC08E63E489AA9159C8300B48BDE6D353B0F586D1E46712D1D820F5E9D536169"},{"path":"d3dgl.dll","original":"D1ADDB9096CF9DD0F8F7D54C8F1A80F19B22E58B92C9AF4089689E1500F036DA","previous":["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06","12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],"hd":{"patched":"2D7AB5859D1AEB0CC34C89A9AEB11CD2DDD75C88B7BC4D15775F0EF272A865FF"},"patched":"E143292AE9EE2E3644AB91194D1586DFF26E138ABA2EC40FF8BC5F2C34C5E38B"},{"path":"Data/optionswin.xml","original":"CA92401198A294BEBAA986A4D78CD73591F7A4F90E1D421FA821E84E32B02F2D","previous":["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],"hd":null,"patched":"9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"},{"path":"shaders/ps_global.hlsl","original":"D06CBD0AFC66D9DDCB83AB86343B2AF5351471AEDB367270C12194F497DAD0FC","previous":[],"hd":{"patched":"0C1E96622A887B462B615CD4D3BCF63075A2DFAF7B9D880444B27C480F0C17D3"},"patched":"D06CBD0AFC66D9DDCB83AB86343B2AF5351471AEDB367270C12194F497DAD0FC"},{"path":"shaders/ps_fxaa.hlsl","original":"383204E4D0DBD1F77FFB60788D57CDB9F4CAB17B61874D38BAAE1F5CB476F096","previous":[],"hd":{"patched":"20F6D0CF9DBE06C2498FCF9AE2D4DE5458993FDAB573AE6E52F7AE6DF12F5D8F"},"patched":"383204E4D0DBD1F77FFB60788D57CDB9F4CAB17B61874D38BAAE1F5CB476F096"}]}').files
 
 $required = 'riseofnations.exe', 'd3dgl.dll', 'Data/optionswin.xml', 'shaders/ps_global.hlsl', 'shaders/ps_fxaa.hlsl'
 $pending = @()
@@ -99,6 +99,7 @@ $lock = $null
 $ownsLock = $false
 $legacy = $null
 $toolStage = $null
+$toolBefore = $null
 $success = $false
 
 function Get-Digest([string]$Path) {
@@ -216,8 +217,14 @@ try {
         try { $expected = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
         finally { $sha.Dispose() }
         if ([IO.File]::Exists($tool)) {
-            if ((Get-Digest $tool) -ne $expected) { throw "A different script already exists at $tool. No files changed." }
-        } else {
+            $toolBefore = Get-Digest $tool
+            # Only replace the exact Uninstall.ps1 shipped with v1.0.0.
+            $previous = '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8'
+            if ($toolBefore -notin $expected, $previous) {
+                throw "A different script already exists at $tool. No files changed."
+            }
+        }
+        if ($toolBefore -ne $expected) {
             [void][IO.Directory]::CreateDirectory($folder)
             $toolStage = "$tool.$([Guid]::NewGuid().ToString('N')).tmp"
             [IO.File]::WriteAllBytes($toolStage, $bytes)
@@ -239,6 +246,15 @@ try {
             [IO.File]::Copy($item.Backup, $item.Stage)
         }
         if ((Get-Digest $item.Stage) -ne $item.After) { throw "Output verification failed for $($item.Name)." }
+    }
+    # The staged upgrade is the last replacement in the same transaction.
+    # A locked or changed uninstaller must also roll back the game files.
+    if ($toolStage -and $toolBefore) {
+        $pending += [pscustomobject]@{
+            Name = 'UIScale\Uninstall.ps1'; Path = $tool; Before = $toolBefore; After = $expected
+            Stage = $toolStage; Undo = "$tool.$([Guid]::NewGuid().ToString('N')).undo"; Copy = $null
+        }
+        $toolStage = $null
     }
     foreach ($item in $pending) {
         Assert-GameClosed

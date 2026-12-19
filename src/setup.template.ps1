@@ -54,6 +54,7 @@ $lock = $null
 $ownsLock = $false
 $legacy = $null
 $toolStage = $null
+$toolBefore = $null
 $success = $false
 
 function Get-Digest([string]$Path) {
@@ -171,8 +172,14 @@ try {
         try { $expected = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
         finally { $sha.Dispose() }
         if ([IO.File]::Exists($tool)) {
-            if ((Get-Digest $tool) -ne $expected) { throw "A different script already exists at $tool. No files changed." }
-        } else {
+            $toolBefore = Get-Digest $tool
+            # Only replace the exact Uninstall.ps1 shipped with v1.0.0.
+            $previous = '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8'
+            if ($toolBefore -notin $expected, $previous) {
+                throw "A different script already exists at $tool. No files changed."
+            }
+        }
+        if ($toolBefore -ne $expected) {
             [void][IO.Directory]::CreateDirectory($folder)
             $toolStage = "$tool.$([Guid]::NewGuid().ToString('N')).tmp"
             [IO.File]::WriteAllBytes($toolStage, $bytes)
@@ -194,6 +201,15 @@ try {
             [IO.File]::Copy($item.Backup, $item.Stage)
         }
         if ((Get-Digest $item.Stage) -ne $item.After) { throw "Output verification failed for $($item.Name)." }
+    }
+    # The staged upgrade is the last replacement in the same transaction.
+    # A locked or changed uninstaller must also roll back the game files.
+    if ($toolStage -and $toolBefore) {
+        $pending += [pscustomobject]@{
+            Name = 'UIScale\Uninstall.ps1'; Path = $tool; Before = $toolBefore; After = $expected
+            Stage = $toolStage; Undo = "$tool.$([Guid]::NewGuid().ToString('N')).undo"; Copy = $null
+        }
+        $toolStage = $null
     }
     foreach ($item in $pending) {
         Assert-GameClosed

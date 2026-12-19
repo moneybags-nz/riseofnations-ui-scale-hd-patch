@@ -1,11 +1,13 @@
 #requires -Version 5.1
 # Exercise the two standalone PowerShell scripts in separate directories
 # against disposable copies of verified game files.
+# Optionally pass -PreviousPackage with the directory of both v1.0.0 scripts.
 [CmdletBinding()]
-param()
+param([string]$PreviousPackage)
 
 Set-StrictMode -Version 3.0
 $ErrorActionPreference = 'Stop'
+if ($PreviousPackage) { $PreviousPackage = (Resolve-Path -LiteralPath $PreviousPackage).ProviderPath }
 $package = Split-Path -Parent $PSScriptRoot
 $files = (Get-Content -LiteralPath (Join-Path $package 'patch.json') -Raw | ConvertFrom-Json).files
 $required = 'riseofnations.exe','d3dgl.dll','Data/optionswin.xml','shaders/ps_global.hlsl','shaders/ps_fxaa.hlsl'
@@ -107,6 +109,31 @@ function Test-SetupPrompts {
     Write-Host 'Menu choices, cancellation and restore confirmation passed.'
 }
 
+function Test-PreviousPackage {
+    $oldInstall = Join-Path $PreviousPackage 'Install.ps1'
+    $oldRemove = Join-Path $PreviousPackage 'Uninstall.ps1'
+    if ((Get-FileDigest $oldInstall) -ne 'D23E48F87952BB54FC284BD5F9792408E3183AFD8EC22E37E69FC731CE81BEC5' -or
+        (Get-FileDigest $oldRemove) -ne '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8') {
+        throw 'Expected the two original v1.0.0 scripts in -PreviousPackage.'
+    }
+    foreach ($mode in 'HD', 'ScaleOnly') {
+        Assert-Fixture Original
+        [IO.File]::Move($localRemove, (Join-Path $temp "before-$mode.bin"))
+        & $oldInstall -GamePath $game -Quiet -ScaleOnly:($mode -eq 'ScaleOnly')
+        if ((Get-FileDigest $localRemove) -ne (Get-FileDigest $oldRemove)) {
+            throw "Missing v1.0.0 uninstaller for $mode."
+        }
+
+        # Prevent the last replacement. Invoke-SetupTest compares the old script,
+        # all game files and every backup with their pre-upgrade digests.
+        $held = [IO.File]::OpenRead($localRemove)
+        try { Invoke-SetupTest $mode "locked v1.0.0 uninstaller ($mode)" } finally { $held.Dispose() }
+        Invoke-SetupTest $mode
+        Invoke-SetupTest Original
+        Write-Host "v1.0.0 $mode upgrade, rollback and local restore passed."
+    }
+}
+
 if (Test-Path -LiteralPath $temp) { throw 'Test directory already exists.' }
 [void][IO.Directory]::CreateDirectory($temp)
 Push-Location -LiteralPath $temp
@@ -170,6 +197,7 @@ try {
     [IO.File]::Move($localRemove,(Join-Path $temp 'tool-copy.bin'))
     Invoke-SetupTest Original -Standalone
     Test-SetupPrompts
+    if ($PreviousPackage) { Test-PreviousPackage }
     if (Get-ChildItem -LiteralPath $game -Recurse -File | Where-Object { $_.Extension -in '.tmp','.undo' }) {
         throw 'Unexpected staging or rollback files left behind.'
     }
