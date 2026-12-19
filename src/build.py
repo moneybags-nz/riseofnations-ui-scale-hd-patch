@@ -37,6 +37,7 @@ PREVIOUS = {
     DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
           "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],
     XML: ["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],
+    WORLD: ["0C1E96622A887B462B615CD4D3BCF63075A2DFAF7B9D880444B27C480F0C17D3"],
 }
 SCALES = (100, 125, 150, 175, 200)
 KEY = "UI Scale\0".encode("utf-16le")
@@ -487,7 +488,9 @@ def shader(path):
 
     if path == WORLD:
         sample = b"tex1 = TextureA.Sample(SamplerA, T0UV);\r\n"
-        edits = [(at(sample) + len(sample), source("world.hlsl"))]
+        lighting = b"diffuse = max(0.0f, diffuse);\r\n"
+        edits = [(at(lighting) + len(lighting), source("bison.hlsl")),
+                 (at(sample) + len(sample), source("world.hlsl"))]
     elif path == FXAA:
         edits = [(at(b"\treturn OUT;"), source("clarity.hlsl")),
                  (at(b'#include "Fxaa3_11.inc"'), b"#define FXAA_PRESET 4\r\n")]

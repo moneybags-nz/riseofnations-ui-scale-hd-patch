@@ -8,11 +8,11 @@ Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. Y
 
 [📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [🔐 Release notes and checksums](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest) · [↩️ Uninstall instructions](#uninstall)
 
-**New in v1.0.3** · On 64-bit Windows, both modes give Rise of Nations up to **4 GB of virtual address space**. This can help prevent the “Could not create buffer texture!” crash when the game approaches its previous 2 GB limit during long sessions.
+**New in v1.0.4** · In **UI scaling + HD**, bison no longer flash from gold to nearly black as they pass each other. The fix targets the original bison texture and keeps natural shading as the animals turn. It may skip custom coat textures.
 
-Both modes retain the **Conquer the World** fix for clipped campaign descriptions and nation bonuses and the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/). Keep using **Play** in Steam and the regular game launcher.
+Both modes retain the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/), the **Conquer the World** text fix and support for up to **4 GB of virtual address space** on 64-bit Windows.
 
-**Upgrading from v1.0.0, v1.0.1 or v1.0.2?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer and choose your preferred mode. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
+**Upgrading from v1.0.0 through v1.0.3?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer. Choose **1 · UI scaling + HD** for the bison fix. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
 
 ## Install
 

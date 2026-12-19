@@ -42,10 +42,12 @@ python -m venv .venv
 
 - The startup test checks the large address flag and exercises both modes at three load addresses, including missing Windows API lookups and a failed initialization call. For a live check, launch from Steam, click Play in the launcher and wait for the main menu. Exit using the menu and repeat.
 - The x86 tests check menus, saved settings, scale limits, input, camera width, Diplomacy, labels, glyphs, resource counters and the sequence of bloom viewports. The scale test also places the game, renderer and simulated rendering buffers above 2 GiB to exercise pointers with the high bit set.
-- The shader tests compile original and patched pixel shaders with the Windows Direct3D compiler and check that HUD shader bytecode stays unchanged.
+- The shader tests compile original and patched pixel shaders with the Windows Direct3D compiler. They compare HD filtering with and without the bison lighting correction and check that HUD shader bytecode stays unchanged.
+
+  For a visual check in HD mode, keep a herd of bison in view as the animals turn and pass each other. Watch for a sudden dark patch switching from one animal to another. The light should still change naturally with their orientation. The correction in `src/bison.hlsl` checks the dim material and three texels of the original 64 × 64 coat texture. Custom textures may skip the correction.
 - The PowerShell tests use temporary copies of verified game files. They exercise both modes, repair and removal, interactive choices, cancellation, backup verification and rollback after a file is locked.
 
-To test an upgrade, put both scripts from [v1.0.0](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.0), [v1.0.1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.1) or [v1.0.2](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.2) in a separate folder and run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.2'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
+To test an upgrade, put the matching installer and uninstaller from one [previous release](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases) in a separate folder. Versions v1.0.0 through v1.0.3 are supported. Run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.3'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
 
 To check text clipping in the game, set the UI scale to 150% at 2560 × 1440. In **Conquer the World Campaigns**, select **The Entire World** and check that the map description wraps normally. Click **New Campaign**, then hover over a nation. Check that the last line of each bonus is visible and the scrolling list stays inside its frame.
 

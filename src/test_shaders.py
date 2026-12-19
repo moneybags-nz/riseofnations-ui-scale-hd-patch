@@ -41,8 +41,16 @@ def compile_ps(path, src, defines=b""):
 def test_shaders():
     default = build.original(build.WORLD)
     enhanced, _ = build.shader(build.WORLD)
+    # Compile the same HD texture filtering without the herd lighting block.
+    # Only the lit HDR world path should need the extra texture reads.
+    marker = b"#define RON_HD_WORLD_SAMPLE"
+    assert enhanced.count(marker) == 1
+    filtering = enhanced.replace(marker, b"")
     options = [
         ("", True),
+        ("ENABLE_LIGHTING", True),
+        ("ENABLE_LIGHTING NO_HDR", True),
+        ("ENABLE_LIGHTING TEX0_NOT_BOUND", False),
         ("ENABLE_LIGHTING USE_NORMAL_MAP USE_SPEC_MAP", True),
         ("ENABLE_LIGHTING ENABLE_ALPHA_TEST USE_SPEC_MAP DIFFUSE_AS_SPEC", True),
         ("ENABLE_VERTEX_COLOR_DIFFUSE TL_FAKE_LIGHT", True),
@@ -59,10 +67,13 @@ def test_shaders():
                    "#define TS1_ALPHAOP tex1\n#define ALPHA_TEST_FUNC TEST_GREATER\n")
         old, new = [compile_ps(build.WORLD, s, macros.encode("ascii")) for s in (default, enhanced)]
         assert (old != new) == changes, switches
+        without_herd = compile_ps(build.WORLD, filtering, macros.encode("ascii"))
+        lit_hdr = changes and "ENABLE_LIGHTING" in flags and "NO_HDR" not in flags
+        assert (without_herd != new) == lit_hdr, switches
     old = compile_ps(build.FXAA, build.original(build.FXAA))
     new = compile_ps(build.FXAA, build.shader(build.FXAA)[0])
     assert old != new
-    print(f"{len(options) + 1} pairs of shader permutations compiled, HUD bytecode unchanged.")
+    print(f"{len(options)} world shader cases and FXAA passed. Herd correction limited to lit HDR world draws.")
 
 
 if __name__ == "__main__":

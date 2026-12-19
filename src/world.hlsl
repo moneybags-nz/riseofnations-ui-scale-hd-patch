@@ -2,6 +2,7 @@
 // Move only the colour lookup towards texel centres on magnified surfaces.
 // The unwarped derivatives keep anisotropic filtering stable as the camera moves.
 #if !defined(TRANSFORM_SCREEN_SPACE) && !defined(POINT_SPRITE) && !defined(NUKE_FLASH) && !defined(ANIMATE_WATER_NORMALS) && !defined(HAS_SCREEN_REFLECTIONS)
+#define RON_HD_WORLD_SAMPLE
     uint hdWidth, hdHeight;
     TextureA.GetDimensions(hdWidth, hdHeight);
     float2 hdSize = max(float2(hdWidth, hdHeight), 1.0f);
