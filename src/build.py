@@ -29,7 +29,9 @@ PREVIOUS = {
     EXE: ["0532ABFF6F7FDE379D1E3794466793C91D50180558B451833BD8586E7866D4F1",
           "A72B4BB52ECF0C50EB326F56B6D6A0AD831074A73B7AE7FE2FC4707DC426F0D6",
           "C4009409FD88D9E4B6DE5B330C45B5869E0208A03746B8944238792372212A97",
-          "22E9C07BECCB018A0BB8EA21C665904D6A1E78667A82C351B5E0CDAAF33D618B"],
+          "22E9C07BECCB018A0BB8EA21C665904D6A1E78667A82C351B5E0CDAAF33D618B",
+          "DC08E63E489AA9159C8300B48BDE6D353B0F586D1E46712D1D820F5E9D536169",
+          "0AB1DCB3B797A00887E4DC93C4B6BBDD6F7B01B0572717A2D3DF614B705956A0"],
     DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
           "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],
     XML: ["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],
@@ -247,6 +249,17 @@ def prepare_startup(exe):
 def game(hd=False):
     exe = Image(EXE, 0xFB4000)
     prepare_startup(exe)
+    # The screen surface already reports logical bounds. Converting them
+    # again clips help text at 1/scale of the screen in both axes. Keep the
+    # game's native path at 100% and in low-resolution modes. Child windows
+    # with an explicit parent clip take a separate path before this point.
+    exe.hook(0xA50253, 0xFB4EC0, bytes.fromhex("f30f598158030000"))
+    exe.asm(0xFB4EC0, """
+        cmp dword ptr [ecx + 0x350], 0x3f800000
+        ja 0xa502c0
+        mulss xmm0, dword ptr [ecx + 0x358]
+        jmp 0xa5025b
+    """)
     read_index(exe, 0xFB4000, 0xFB4180, 0xA1EDD0, 0xA2B2A0)
     assert all(len(label) == 15 for label in ronmenu.LABELS)
     exe.add(0xFB4200, "".join(label + "\0" for label in ronmenu.LABELS).encode("utf-16le"))

@@ -8,9 +8,11 @@ Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. Y
 
 [📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [🔐 Release notes and checksums](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest) · [↩️ Uninstall instructions](#uninstall)
 
-**Steam says Running but no window opens?** Version 1.0.1 fixes a [Windows startup hang](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/) that can occur when Steam and the game's multiplayer components start together. Both install modes include the fix. Keep using **Play** in Steam and the regular game launcher.
+**New in v1.0.2** · In **Conquer the World**, campaign descriptions and nation bonuses now display in full when the UI scale is above 100%. You can keep your current scale.
 
-**Upgrading from v1.0.0?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer and choose your preferred mode. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
+Both modes also include the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/) from v1.0.1. Keep using **Play** in Steam and the regular game launcher.
+
+**Upgrading from v1.0.0 or v1.0.1?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer and choose your preferred mode. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
 
 ## Install
 

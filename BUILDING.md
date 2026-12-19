@@ -45,7 +45,9 @@ python -m venv .venv
 - The shader tests compile original and patched pixel shaders with the Windows Direct3D compiler and check that HUD shader bytecode stays unchanged.
 - The PowerShell tests use temporary copies of verified game files. They exercise both modes, repair and removal, interactive choices, cancellation, backup verification and rollback after a file is locked.
 
-To test an upgrade, put the two [v1.0.0 release scripts](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.0) in a separate folder and run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.0'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
+To test an upgrade, put both scripts from [v1.0.0](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.0) or [v1.0.1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/tag/v1.0.1) in a separate folder and run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.1'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
+
+To check text clipping in the game, set the UI scale to 150% at 2560 × 1440. In **Conquer the World Campaigns**, select **The Entire World** and check that the map description wraps normally. Click **New Campaign**, then hover over a nation. Check that the last line of each bonus is visible and the scrolling list stays inside its frame.
 
 Before publishing, review the generated scripts and manifest. Keep game executables, DLLs and the entire `original\` directory out of commits.
 

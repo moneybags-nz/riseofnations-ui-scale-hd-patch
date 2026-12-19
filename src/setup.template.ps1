@@ -173,9 +173,12 @@ try {
         finally { $sha.Dispose() }
         if ([IO.File]::Exists($tool)) {
             $toolBefore = Get-Digest $tool
-            # Only replace the exact Uninstall.ps1 shipped with v1.0.0.
-            $previous = '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8'
-            if ($toolBefore -notin $expected, $previous) {
+            # Only replace the exact uninstallers shipped with previous releases.
+            $previous = @(
+                '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8' # v1.0.0
+                '0F659137D15A66B2C4BA2A401B1AE0BE8ACB2752A4D91CC8E1005AB7C2A6AD91' # v1.0.1
+            )
+            if ($toolBefore -ne $expected -and $toolBefore -notin $previous) {
                 throw "A different script already exists at $tool. No files changed."
             }
         }

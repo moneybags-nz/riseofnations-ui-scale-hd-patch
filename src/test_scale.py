@@ -115,14 +115,39 @@ def exercise(package, delta, hd):
     def get(addr):
         return struct.unpack("<I", cpu.mem_read(addr, 4))[0]
 
-    def run(start, stop):
+    def run(start, stop, bp=frame):
         setreg(SP, stack)
-        setreg(BP, frame)
+        setreg(BP, bp)
         cpu.emu_start(start + delta, stop + delta, count=2000)
         assert reg(IP) == stop + delta, hex(reg(IP))
 
     for pointer in (0xE335A0, 0x100FB360, 0x100FB3A0):
         put(pointer + delta, graph)
+
+    screen, window, clip_frame = graph + 0x840, graph + 0x6000, graph + 0x7000
+    put(graph + 0x468, graph + 0x1400)  # Back buffer attachment.
+    put(0xED8040 + delta, screen)
+    put(window + 8, 1)  # Visible.
+    put(clip_frame + 8, window)
+    put(clip_frame + 12, point)
+
+    def check_window_clips(lw, lh):
+        # The surface bounds are already logical. Applying the inverse scale
+        # again clips the right and bottom of tooltips on enlarged interfaces.
+        full = struct.pack("<4h", 0, lw, 0, lh)
+        parent = struct.pack("<4h", 31, lw - 17, 49, lh - 13)
+        assert cpu.mem_read(screen + 0x28, 8) == full
+        cpu.mem_write(point, parent)
+        for flags, expected in ((0, full), (0x20, parent)):
+            put(window + 4, flags)
+            # Compute the window clip, then apply it through the real DLL
+            # surface vtable just before the window draws its contents.
+            run(0xA501F7, 0xA502D5, clip_frame)
+            assert cpu.mem_read(window + 0x13E, 8) == expected, (lw, lh, flags)
+            setreg(SI, window)
+            run(0x51A709, 0x51A734, clip_frame)
+            assert reg(SP) == stack
+            assert cpu.mem_read(screen + 0x20, 8) == expected, (lw, lh, flags)
 
     # Only stub the renderer's file access. Run the real string constructor.
     def prefs(uc, addr, size, user):
@@ -164,10 +189,11 @@ def exercise(package, delta, hd):
             assert reg(SP) == stack and reg(SI) == h
             assert (get(graph + 0x2F8), get(graph + 0x2FC)) == (w, h)
             assert (get(graph + 0x360), get(graph + 0x364)) == (lw, lh)
-            put(frame - 0xCC, buf)
+            put(frame - 0xCC, screen)
             put(frame - 0xD8, w)
-            run(0x1001B91A, 0x1001B963)
-            assert (get(buf + 0x14), get(buf + 0x18)) == (lw, lh)
+            run(0x1001B91A, 0x1001B9E1)
+            assert (get(screen + 0x14), get(screen + 0x18)) == (lw, lh)
+            check_window_clips(lw, lh)
             setreg(C, card)
             run(0x51FCC2, 0x51FCCA)
             assert get(state + 0x50) == 0x84 and reg(SP) == stack
@@ -203,7 +229,7 @@ def exercise(package, delta, hd):
             run(0x549635, 0x54966C)
             assert (get(frame + 12), get(frame + 16)) == (lw - 1, lh - 1)
             check_viewports(w, h, lw, lh)
-    print(f"{n} renderer/input/bloom cases passed at relocation delta {delta:#x}")
+    print(f"{n} renderer/clip/input/bloom cases passed at relocation delta {delta:#x}")
     build.diplomacy.exercise(cpu, delta)
     build.heading.exercise(cpu, delta)
     if hd:

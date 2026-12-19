@@ -1,7 +1,7 @@
 #requires -Version 5.1
 # Exercise the two standalone PowerShell scripts in separate directories
 # against disposable copies of verified game files.
-# Optionally pass -PreviousPackage with the directory of both v1.0.0 scripts.
+# Optionally pass -PreviousPackage with the directory of both prior release scripts.
 [CmdletBinding()]
 param([string]$PreviousPackage)
 
@@ -112,25 +112,32 @@ function Test-SetupPrompts {
 function Test-PreviousPackage {
     $oldInstall = Join-Path $PreviousPackage 'Install.ps1'
     $oldRemove = Join-Path $PreviousPackage 'Uninstall.ps1'
-    if ((Get-FileDigest $oldInstall) -ne 'D23E48F87952BB54FC284BD5F9792408E3183AFD8EC22E37E69FC731CE81BEC5' -or
-        (Get-FileDigest $oldRemove) -ne '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8') {
-        throw 'Expected the two original v1.0.0 scripts in -PreviousPackage.'
+    $installerHash = Get-FileDigest $oldInstall
+    $uninstallerHash = Get-FileDigest $oldRemove
+    if ($installerHash -eq 'D23E48F87952BB54FC284BD5F9792408E3183AFD8EC22E37E69FC731CE81BEC5' -and
+        $uninstallerHash -eq '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8') {
+        $version = 'v1.0.0'
+    } elseif ($installerHash -eq '18CE7127BA7DC051EE8891785C7ED95AD323C469FFE59F0DE3BD2CAA4672BFA0' -and
+              $uninstallerHash -eq '0F659137D15A66B2C4BA2A401B1AE0BE8ACB2752A4D91CC8E1005AB7C2A6AD91') {
+        $version = 'v1.0.1'
+    } else {
+        throw 'Expected a matching v1.0.0 or v1.0.1 release pair in -PreviousPackage.'
     }
     foreach ($mode in 'HD', 'ScaleOnly') {
         Assert-Fixture Original
         [IO.File]::Move($localRemove, (Join-Path $temp "before-$mode.bin"))
         & $oldInstall -GamePath $game -Quiet -ScaleOnly:($mode -eq 'ScaleOnly')
         if ((Get-FileDigest $localRemove) -ne (Get-FileDigest $oldRemove)) {
-            throw "Missing v1.0.0 uninstaller for $mode."
+            throw "Missing $version uninstaller for $mode."
         }
 
         # Prevent the last replacement. Invoke-SetupTest compares the old script,
         # all game files and every backup with their pre-upgrade digests.
         $held = [IO.File]::OpenRead($localRemove)
-        try { Invoke-SetupTest $mode "locked v1.0.0 uninstaller ($mode)" } finally { $held.Dispose() }
+        try { Invoke-SetupTest $mode "locked $version uninstaller ($mode)" } finally { $held.Dispose() }
         Invoke-SetupTest $mode
         Invoke-SetupTest Original
-        Write-Host "v1.0.0 $mode upgrade, rollback and local restore passed."
+        Write-Host "$version $mode upgrade, rollback and local restore passed."
     }
 }
 
