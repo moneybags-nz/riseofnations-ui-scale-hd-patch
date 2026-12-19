@@ -7,6 +7,7 @@ import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
 from unicorn.x86_const import (
     UC_X86_REG_EAX as A, UC_X86_REG_ECX as C, UC_X86_REG_EDX as D,
+    UC_X86_REG_EBX as B, UC_X86_REG_EDI as DI,
     UC_X86_REG_EBP as BP, UC_X86_REG_ESI as SI, UC_X86_REG_ESP as SP,
     UC_X86_REG_EIP as IP, UC_X86_REG_XMM0 as X0,
     UC_X86_REG_XMM2 as X2, UC_X86_REG_XMM3 as X3,
@@ -93,6 +94,67 @@ def check_package(hd):
         assert len(data) == f["size"] and build.digest(data) == f["patched"]
         result[name] = bytes(data)
     return result
+
+
+def check_terrain(cpu, delta, base, frame, stack, put, get, run):
+    """Follow the two EXE creation paths through the D3D11 upload decision."""
+    stream, owner, renderer, context = (base + n for n in (0xB000, 0xB200, 0xC000, 0xC800))
+    previous = get(0x100FB3A0 + delta)
+    put(owner + 0xC, 44)
+    put(stream, 0x100E784C + delta)
+    put(0x100FB3A0 + delta, renderer)
+    put(renderer + 0x47C, context)
+    put(context, context + 0x100)
+    target = 0x02010005
+    reg = cpu.reg_read
+    for start, call, count in ((0x8B1503, 0x8B150F, 5000), (0x8B2A5F, 0x8B2A69, 5688)):
+        for slot, fmt, dynamic in ((43, target, 0), (42, target, 1), (43, 0x02030005, 1)):
+            for register, value in ((C, stream), (D, fmt), (B, owner), (SI, owner), (DI, slot)):
+                cpu.reg_write(register, value)
+            put(frame + 8, slot)
+            put(frame - 12, count)
+            run(start, call)
+            assert reg(SP) == stack - 16 and reg(C) == stream
+            assert get(reg(A) + 12) == 0x10045CF0 + delta
+            assert struct.unpack("<4I", cpu.mem_read(stack - 16, 16)) == (count, fmt, dynamic, 0)
+
+            # Recreate at the capacity observed during the hang. Generate
+            # the real descriptor and stop just before the device call.
+            cpu.reg_write(DI, stream)
+            cpu.reg_write(SI, fmt)
+            put(frame + 8, 33575)
+            put(frame + 16, dynamic)
+            run(0x10045DC0, 0x10045E1F)
+            desc = bytes(cpu.mem_read(frame - 0x28, 24))
+            stride = get(stream + 0x20)
+            width = build.align(33575 * stride, 16)
+            assert struct.unpack("<6I", desc) == (width, 2 * dynamic, 1, dynamic << 16, 0, 0)
+            if fmt == target:
+                assert stride == 44 and width == 1477312
+            cpu.mem_write(stream + 0x40, desc)
+            put(stream + 0x24, 33575)
+            put(stream + 0x28, 33575)
+            run(0x10045FF2, 0x10045FFA)
+            assert get(stack - 4) == width
+
+            # Reuse with fewer visible vertices. Geometry growth must carry
+            # the original usage, even when the active count changes.
+            put(stream + 0x24, count)
+            cpu.reg_write(SI, stream)
+            put(frame + 8, 36000)
+            run(0x1004628D, 0x100462A2)
+            assert struct.unpack("<4I", cpu.mem_read(stack - 16, 16)) == (36000, fmt, dynamic, 0)
+            put(stream + 0x14, base + 0x8100)
+            put(stream + 0x18, 0)
+            put(stream + 0x1C, base + 0x8200)
+            put(stream + 0x34, 4)
+            run(0x1004658B, 0x100465E8 if dynamic else 0x100465BD)
+            if dynamic:
+                assert get(stack - 12) == 4  # Map WRITE_DISCARD
+            else:
+                assert struct.unpack("<7I", cpu.mem_read(stack - 28, 28)) == (
+                    context, base + 0x8100, 0, 0, base + 0x8200, count * stride, 0)
+    put(0x100FB3A0 + delta, previous)
 
 
 def exercise(package, delta, hd):
@@ -208,10 +270,20 @@ def exercise(package, delta, hd):
             run(0x1002C41C, 0x1002C562)
             assert [struct.unpack("<ff", cpu.mem_read(buf + 0x100 + i*16, 8))
                     for i in range(4)] == [(17,22),(147,22),(17,146),(147,146)]
-            for site in (0x590CBD, 0x590D18):
-                setreg(D, graph)
-                run(site, site + 6)
-                assert reg(A) == w and reg(SP) == stack
+            # Run the camera's sprite-size calculation. A screen-space
+            # building and its world-space depth geometry must agree.
+            game = graph + 0x9000
+            setreg(D, graph)
+            setreg(DI, game)
+            setreg(B, 1280)
+            run(0x590CBD, 0x590D18)
+            ratio, = struct.unpack("<f", cpu.mem_read(game + 0x928, 4))
+            sx, sy = struct.unpack("<ff", cpu.mem_read(graph + 0x350, 8))
+            assert abs(ratio * sx - w / max(w, 1280)) < 1e-6
+            assert abs(ratio * sy - w / max(w, 1280)) < 0.002
+            assert reg(D) == graph and reg(SP) == stack - 8
+            run(0x590D18, 0x590D1E)
+            assert reg(A) == w and reg(SP) == stack
 
             # D3D11VertStream::copy and SysMessageHandler::OnLButtonDown.
             for x, y in [(0, 0), (lw // 2, lh // 2), (lw - 1, lh - 1)]:
@@ -231,7 +303,8 @@ def exercise(package, delta, hd):
             run(0x549635, 0x54966C)
             assert (get(frame + 12), get(frame + 16)) == (lw - 1, lh - 1)
             check_viewports(w, h, lw, lh)
-    print(f"{n} renderer/clip/input/bloom cases passed at relocation delta {delta:#x}")
+    check_terrain(cpu, delta, graph, frame, stack, put, get, run)
+    print(f"{n} renderer/clip/input/bloom cases and terrain checks passed at relocation delta {delta:#x}")
     build.diplomacy.exercise(cpu, delta)
     build.heading.exercise(cpu, delta)
     if hd:

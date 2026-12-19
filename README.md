@@ -8,11 +8,14 @@ Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. Y
 
 [📥 Download Install.ps1](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest/download/Install.ps1) · [📦 Download ZIP](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/archive/refs/heads/main.zip) · [🔐 Release notes and checksums](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases/latest) · [↩️ Uninstall instructions](#uninstall)
 
-**New in v1.0.4** · In **UI scaling + HD**, bison no longer flash from gold to nearly black as they pass each other. The fix targets the original bison texture and keeps natural shading as the animals turn. It may skip custom coat textures.
+**New in v1.0.5** · Both installation modes include two changes.
+
+- **Shoreline buildings** stay aligned with the map when you enlarge the UI. Waves no longer show through roofs or leave a second building outline.
+- **Terrain rendering** uses a different upload method for the terrain layer that stalled during a battle on a Radeon RX 9070 XT. This workaround bypasses the specific call that froze. Long-session testing is still limited.
 
 Both modes retain the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/), the **Conquer the World** text fix and support for up to **4 GB of virtual address space** on 64-bit Windows.
 
-**Upgrading from v1.0.0 through v1.0.3?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer. Choose **1 · UI scaling + HD** for the bison fix. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
+**Upgrading from v1.0.0 through v1.0.4?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
 
 ## Install
 
@@ -24,7 +27,7 @@ Both modes retain the [Steam startup fix](https://steamcommunity.com/app/287450/
 | Choice | What changes |
 | --- | --- |
 | **1 · UI scaling + HD** | Adjustable interface size, sharper text, clearer resource counters and extra detail in the game world. |
-| **2 · UI scaling only** | The same scaling and layout fixes with the original fonts and world rendering. |
+| **2 · UI scaling only** | The same scaling, layout and terrain fixes with the original fonts and shaders. |
 
 Run the installer again to switch modes or replace a missing uninstaller. **Keep the game’s `UIScale\original` folder.** It holds the verified originals needed to restore the game.
 
@@ -61,6 +64,7 @@ No. Select a size in the Graphics menu and click **OK**. The game saves the `UI 
 - **Memory during long games.** The patch enables [Large Address Aware](https://learn.microsoft.com/en-us/windows/win32/memory/memory-limits-for-windows-releases#memory-and-address-space-limits) in `riseofnations.exe`. This gives the renderer more room to create textures without reserving 4 GB of RAM or changing Windows settings.
 - 🔤 **HD text.** The game draws larger glyphs and uses a scalable bold font for resource totals and income. The population and city counters retain their original artwork.
 - 🌍 **HD world.** The shaders preserve more texture detail at a distance and increase local contrast when zoomed in. Enabling **Anti-Aliasing** adds a longer FXAA edge search and a mild detail filter before the HUD is drawn.
+- **Bison lighting in HD.** Bison keep their natural shading as they pass one another. The fix targets the original coat texture and may skip custom textures.
 
 ### Can I make the HUD bigger without changing the graphics?
 

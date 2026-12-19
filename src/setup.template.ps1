@@ -173,12 +173,14 @@ try {
         finally { $sha.Dispose() }
         if ([IO.File]::Exists($tool)) {
             $toolBefore = Get-Digest $tool
-            # Only replace the exact uninstallers shipped with previous releases.
+            # Only replace exact uninstallers from known builds.
             $previous = @(
                 '698931081F6093FE87E9B5308B12EF049A4249627B9989FE1594CDB9B5111EA8' # v1.0.0
                 '0F659137D15A66B2C4BA2A401B1AE0BE8ACB2752A4D91CC8E1005AB7C2A6AD91' # v1.0.1
                 'C1B91F3FAA09111DA920D00B9B8ACBC6C2B570DEE65F693AFBBD91BE3D2EDEE0' # v1.0.2
                 '670ACEB0CD1FB6D07597B096F0E077E0C7CDE6A7406409989A89B1D95E863BC7' # v1.0.3
+                '19DB133303FB5F1B4722EE24BFB7203007ED5E45DC2E5DDA978F6BC25AFDE1D1' # v1.0.4
+                '2F8F93B267A47FD1A263B30274EE9EC682E96708206A20C305B0AF7F9EE4A46B' # shoreline build
             )
             if ($toolBefore -ne $expected -and $toolBefore -notin $previous) {
                 throw "A different script already exists at $tool. No files changed."

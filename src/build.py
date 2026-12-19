@@ -33,9 +33,15 @@ PREVIOUS = {
           "DC08E63E489AA9159C8300B48BDE6D353B0F586D1E46712D1D820F5E9D536169",
           "0AB1DCB3B797A00887E4DC93C4B6BBDD6F7B01B0572717A2D3DF614B705956A0",
           "600CD59AD250DA9E606D20D109EF7AF3243E21E13BAAB8C7132741E0BF4B3C1A",
-          "BEACEACC9959A7B4C86132E7257FD386A591E2BE2C18A4AE5D048B26EB31E2FB"],
+          "BEACEACC9959A7B4C86132E7257FD386A591E2BE2C18A4AE5D048B26EB31E2FB",
+          "22D93ACDF98980195776AE82A9AFF7E80C5984DDC17A026BC6ABD1AB1155694B",
+          "8C91F8EFB3B2264B80D08B4666D4C7DD938CDE6FD4D6C999F118B830776AF8E5",
+          "875F2CEF691246B6248422F316214816745A9FC520528BE7251ACD8D00E15DF1",
+          "AD0A5813D735FBBEBB077CEC4D56FA729C0F4207AFB65DDE4139B64E795996AB"],
     DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
-          "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D"],
+          "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D",
+          "E143292AE9EE2E3644AB91194D1586DFF26E138ABA2EC40FF8BC5F2C34C5E38B",
+          "2D7AB5859D1AEB0CC34C89A9AEB11CD2DDD75C88B7BC4D15775F0EF272A865FF"],
     XML: ["9000EDDDCFB8F82BED0AD2A42336DCB75CD4F4757B9CE76196D7B42ECC790C88"],
     WORLD: ["0C1E96622A887B462B615CD4D3BCF63075A2DFAF7B9D880444B27C480F0C17D3"],
 }
@@ -323,8 +329,7 @@ def game(hd=False):
     """)
     ronmenu.build(exe.asm, exe.hook)
 
-    # Game::init_camera computes its distance table and zoom factor using
-    # screen width. Keep both based on physical pixels while the HUD scales.
+    # Base the camera's distance table and reference width on physical pixels.
     # Preserve the native virtual width for legacy modes below 1024x720.
     exe.asm(0xFB4300, """
         mov eax, dword ptr [edx + 0x360]
@@ -334,6 +339,42 @@ def game(hd=False):
     """)
     for site in (0x590CBD, 0x590D18):
         exe.hook(site, 0xFB4300, bytes.fromhex("8b8260030000"), "call")
+
+    # Building sprites pass through the scaled screen-space renderer. Their
+    # depth meshes are in world space. Keep the original logical numerator
+    # for the sprite multiplier at Game+0x928 to cancel the later UI scaling.
+    exe.hook(0x590CDF, 0xFB4F00, bytes.fromhex("660f6ec80f5bc9"), "call")
+    exe.asm(0xFB4F00, """
+        movd xmm1, dword ptr [edx + 0x360]
+        cvtdq2ps xmm1, xmm1
+        ret
+    """)
+
+    # The final terrain layer drawn at 0x854754 stalled in a WRITE_DISCARD
+    # Map. Select the renderer's DEFAULT + UpdateSubresource path when
+    # creating that stream, both on reset and on demand. The grow routine
+    # inherits usage from the existing stream. Preserve all counts and FVF.
+    for site, stub, index, owner in (
+        (0x8B1503, 0xFB4F20, "edi", "ebx"),
+        (0x8B2A5F, 0xFB4F60, "dword ptr [ebp + 8]", "esi"),
+    ):
+        exe.hook(site, stub, bytes.fromhex("6a006a0152"))
+        exe.asm(stub, f"""
+            push 0
+            cmp edx, 0x02010005
+            jne dynamic
+            mov eax, {index}
+            inc eax
+            cmp eax, dword ptr [{owner} + 0xc]
+            jne dynamic
+            push 0
+            jmp submit
+        dynamic:
+            push 1
+        submit:
+            push edx
+            jmp {site + 5}
+        """)
 
     # IFaceRenderManager::flush_all. Linear sampling at enlarged tile edges
     # mixes the magenta padding into the HUD. Request the game's point filter
@@ -381,6 +422,11 @@ def game(hd=False):
 
 def renderer(hd=False):
     dll = Image(DLL, 0x10116000)
+    # A whole-buffer UpdateSubresource reads the full GPU ByteWidth. Use
+    # the saved, 16-byte-aligned descriptor size for the CPU copy as well.
+    # This also matches the byte counts used during growth and device reset.
+    dll.replace(0x10045FF2, bytes.fromhex("8b47240faf4720"),
+                bytes.fromhex("8b474090909090"))
     # add_clear_rect emits the black backing of the resource panel. It
     # pre-scales all four corners, then VertStream::copy scales them again.
     # Keep the vertices logical until the common copy step.
