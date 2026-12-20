@@ -181,6 +181,7 @@ try {
                 '670ACEB0CD1FB6D07597B096F0E077E0C7CDE6A7406409989A89B1D95E863BC7' # v1.0.3
                 '19DB133303FB5F1B4722EE24BFB7203007ED5E45DC2E5DDA978F6BC25AFDE1D1' # v1.0.4
                 '2F8F93B267A47FD1A263B30274EE9EC682E96708206A20C305B0AF7F9EE4A46B' # shoreline build
+                '58068D2766AC6523C8DC5D23E053465393FD3D2A659C499EC05F3BB7F7E3E5A9' # v1.0.5
             )
             if ($toolBefore -ne $expected -and $toolBefore -notin $previous) {
                 throw "A different script already exists at $tool. No files changed."

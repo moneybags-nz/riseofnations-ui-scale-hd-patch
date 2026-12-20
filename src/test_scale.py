@@ -157,6 +157,86 @@ def check_terrain(cpu, delta, base, frame, stack, put, get, run):
     put(0x100FB3A0 + delta, previous)
 
 
+def check_minimap_coverage(corners):
+    """Cover every outer texel of the stock frame's transparent diamond."""
+    # Only the first and last texels in each row need checking for a
+    # convex backing. Use the texture's logical pixel edges, including
+    # fractional samples when the interface is scaled.
+    edges = tuple(zip(corners, corners[1:] + corners[:1]))
+    for row in range(27, 185):
+        left = max(222 - 2 * row, 2 * row - 200)
+        right = min(537 - 2 * row, 115 + 2 * row) + 1
+        for u in (left, right):
+            for v in (row, row + 1):
+                assert all((u - x) * (b - y) < (v - y) * (a - x)
+                           for (x, y), (a, b) in edges), (row, u, v)
+
+
+def check_minimap(cpu, delta, graph, stack, put, get, run):
+    """Exercise IFaceMiniMap, including the game's real HUD vertex builder."""
+    manager = 0xEBD1C0 + delta
+    scratch = graph + 0x20000
+    tex, table, atlas, verts = (scratch + i for i in (0, 0x100, 0x1000, 0x3000))
+    cpu.mem_map(scratch, 0x4000)
+    cpu.mem_map(0, 4096)  # x86 exception chain
+    put(graph + 0x350, 0x3FC00000)  # 150% UI scale
+    put(manager + 8, 5)
+    put(manager + 0x14, table)
+    put(manager + 0x1194, 316)
+    put(manager + 0x1198, 764)
+    put(0xE33544 + delta, 0)
+    put(table + 16, atlas)
+    frame = struct.pack("<I4HI", 0, 173, 512, 315, 512, 4)
+    cpu.mem_write(tex, frame)
+
+    def resume(start, stop):
+        cpu.emu_start(start + delta, stop + delta, count=500)
+        assert cpu.reg_read(IP) == stop + delta
+
+    for batch in (0, 1):
+        put(manager, batch)
+        put(manager + 0x11A8, 0)
+        positions = atlas + 0x84 + batch * 0xFC
+        put(positions + 4, 4)
+        put(positions + 8, 16)
+        put(positions + 16, verts)
+        cpu.mem_write(verts, b"!" * 192)
+        cpu.reg_write(D, tex)
+        cpu.reg_write(SI, 0xFFFFFFFF)
+        cpu.ctl_remove_cache(0x51B700 + delta, 0x51BE72 + delta)
+        run(0x815315, 0x51B700)
+        sp = cpu.reg_read(SP)
+        assert get(sp + 4) != tex
+        assert struct.unpack("<4HI", cpu.mem_read(get(sp + 4) + 4, 12)) == (185, 186, 347, 348, 4)
+        assert struct.unpack("<ffII", cpu.mem_read(sp + 8, 16)) == (320, 160, 0xFF000000, 1)
+        # Stop after the four positions. Bypass texture and index submission.
+        resume(0x51B700, 0x51BAE6)
+        assert get(positions + 4) == 8
+        # Stop at the tail jump. The target is also the translated block
+        # used to build the backing above.
+        resume(0x51BE5E, 0xFB43C2)
+        assert cpu.reg_read(SP) == stack - 24 and cpu.reg_read(C) == manager
+        assert struct.unpack("<IIffII", cpu.mem_read(stack - 24, 24)) == (
+            0x815359 + delta, tex, 339, 197, 0xFFFFFFFF, 1)
+        assert bytes(cpu.mem_read(tex, 16)) == frame
+        assert bytes(cpu.mem_read(verts, 64)) == bytes(cpu.mem_read(verts + 128, 64)) == b"!" * 64
+        corners = []
+        for i, (x, y) in enumerate(((169, 26), (329, 106), (169, 186), (9, 106))):
+            px, py, _, w = struct.unpack("<4f", cpu.mem_read(verts + 64 + i * 16, 16))
+            assert (px, py, w) == (316 + x - 0.5, 764 + y - 0.5, 1)
+            corners.append((px - 316 + 0.5, py - 764 + 0.5))
+        check_minimap_coverage(corners)
+
+    # Leave other atlas layouts alone.
+    put(tex + 4, 0x01FF00AD)
+    cpu.reg_write(D, tex)
+    run(0x815315, 0xFB43C2)
+    assert get(cpu.reg_read(SP) + 4) == tex
+    cpu.ctl_remove_cache(0x51B700 + delta, 0x51BE72 + delta)
+    cpu.mem_unmap(0, 4096)
+    cpu.mem_unmap(scratch, 0x4000)
+
+
 def exercise(package, delta, hd):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     reg, setreg = cpu.reg_read, cpu.reg_write
@@ -304,7 +384,8 @@ def exercise(package, delta, hd):
             assert (get(frame + 12), get(frame + 16)) == (lw - 1, lh - 1)
             check_viewports(w, h, lw, lh)
     check_terrain(cpu, delta, graph, frame, stack, put, get, run)
-    print(f"{n} renderer/clip/input/bloom cases and terrain checks passed at relocation delta {delta:#x}")
+    check_minimap(cpu, delta, graph, stack, put, get, run)
+    print(f"{n} renderer/clip/input/bloom cases and terrain/minimap checks passed at relocation delta {delta:#x}")
     build.diplomacy.exercise(cpu, delta)
     build.heading.exercise(cpu, delta)
     if hd:

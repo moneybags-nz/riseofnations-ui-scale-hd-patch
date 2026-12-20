@@ -132,8 +132,11 @@ function Test-PreviousPackage {
     } elseif ($installerHash -eq '4F98684311E1003B2208C2B5AB06A71DD766F1F73E408A3FAFA997B4DAB9FF4B' -and
               $uninstallerHash -eq '2F8F93B267A47FD1A263B30274EE9EC682E96708206A20C305B0AF7F9EE4A46B') {
         $version = 'Shoreline build'
+    } elseif ($installerHash -eq '9C3059C6B512E25CD2413AA1BF8C72C1D0271E596543A5E3E0DEE47CD7FA660A' -and
+              $uninstallerHash -eq '58068D2766AC6523C8DC5D23E053465393FD3D2A659C499EC05F3BB7F7E3E5A9') {
+        $version = 'v1.0.5'
     } else {
-        throw 'Expected matching scripts from v1.0.0 through v1.0.4 or the shoreline build in -PreviousPackage.'
+        throw 'Expected matching scripts from v1.0.0 through v1.0.5 or the shoreline build in -PreviousPackage.'
     }
     foreach ($mode in 'HD', 'ScaleOnly') {
         Assert-Fixture Original

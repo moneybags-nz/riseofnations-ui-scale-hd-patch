@@ -37,7 +37,9 @@ PREVIOUS = {
           "22D93ACDF98980195776AE82A9AFF7E80C5984DDC17A026BC6ABD1AB1155694B",
           "8C91F8EFB3B2264B80D08B4666D4C7DD938CDE6FD4D6C999F118B830776AF8E5",
           "875F2CEF691246B6248422F316214816745A9FC520528BE7251ACD8D00E15DF1",
-          "AD0A5813D735FBBEBB077CEC4D56FA729C0F4207AFB65DDE4139B64E795996AB"],
+          "AD0A5813D735FBBEBB077CEC4D56FA729C0F4207AFB65DDE4139B64E795996AB",
+          "8FE5A20A25CE26195FA982867AB1C93A0D8EAB0E99693E95758AD9472D98134E",
+          "1AFFF688196BD5CF65CC948875FE19A0D1239D28814F8FDE2EB338081EC87270"],
     DLL: ["3548A925B34528C8C9E79D8B785CE8DEEB812A88784B112FD45FD233C5F69F06",
           "12D5E853B4989E5FAAC61F0C8D4E4F5C9C729FC2612D41ACA5EFCB998148999D",
           "E143292AE9EE2E3644AB91194D1586DFF26E138ABA2EC40FF8BC5F2C34C5E38B",
@@ -413,11 +415,90 @@ def game(hd=False):
         mov eax, dword ptr [ebp + 0x18]
         ret
     """)
+    minimap_backing(exe)
     diplomacy.build(exe)
     heading.build(exe)
     if hd:
         hd_counters.build(exe)
     return exe.finish()
+
+
+def minimap_backing(exe):
+    """Seal the stepped transparent opening behind the in-game minimap."""
+    # IFaceMiniMap::on_redraw passes the 339x197 TEX_CIV frame to add_smooth.
+    # Submit an opaque black quad in the same batch first. Sample one solid
+    # texel shared by the stock skins. Leave the artwork and live map alone.
+    # The position array is at Texture+0x68 + 28*(9*batch+render_type).
+    # Type 1 is the frame's own pass. Only reshape the four added vertices.
+    exe.hook(0x815354, 0xFB4320, bytes.fromhex("e8a763d0ff"), "call")
+    exe.asm(0xFB4320, """
+        cmp dword ptr [edx + 4], 0x020000ad
+        jne frame
+        cmp dword ptr [edx + 8], 0x0200013b
+        jne frame
+        push ebx
+        mov ebx, dword ptr [edx + 0xc]
+        cmp ebx, dword ptr [ecx + 8]
+        jae restore
+        mov eax, dword ptr [ecx + 0x14]
+        mov eax, dword ptr [eax + ebx*4]
+        test eax, eax
+        jz restore
+        imul ebx, dword ptr [ecx], 0xfc
+        lea ebx, [eax + ebx + 0x84]
+        push ecx
+        push dword ptr [ebx + 4]
+        sub esp, 16
+        movups xmm0, xmmword ptr [edx]
+        movups xmmword ptr [esp], xmm0
+        mov dword ptr [esp + 4], 0x00ba00b9
+        mov dword ptr [esp + 8], 0x015c015b
+        mov eax, esp
+        push 1
+        push 0xff000000
+        push 0x43200000
+        push 0x43a00000
+        push eax
+        mov eax, 9
+        cvtsi2ss xmm2, eax
+        mov eax, 26
+        cvtsi2ss xmm3, eax
+        call 0x51b700
+        add esp, 16
+        pop eax
+        pop ecx
+        add eax, 4
+        cmp dword ptr [ebx + 4], eax
+        jne done
+        shl eax, 4
+        add eax, dword ptr [ebx + 0x10]
+        call 0xfb4420
+    done:
+        xorps xmm2, xmm2
+        xorps xmm3, xmm3
+    restore:
+        pop ebx
+    frame:
+        jmp 0x51b700
+    """)
+    # Move TL, TR, BR, BL to the edge midpoints. Derive the centre from
+    # unchanged coordinates so replaying a cached quad is idempotent.
+    # Relative corners are (169,26), (329,106), (169,186), (9,106).
+    exe.asm(0xFB4420, """
+        mov edx, 0x3f000000
+        movd xmm1, edx
+        movss xmm0, dword ptr [eax - 16]
+        addss xmm0, dword ptr [eax - 48]
+        mulss xmm0, xmm1
+        movss dword ptr [eax - 64], xmm0
+        movss dword ptr [eax - 32], xmm0
+        movss xmm0, dword ptr [eax - 60]
+        addss xmm0, dword ptr [eax - 28]
+        mulss xmm0, xmm1
+        movss dword ptr [eax - 44], xmm0
+        movss dword ptr [eax - 12], xmm0
+        ret
+    """)
 
 
 def renderer(hd=False):

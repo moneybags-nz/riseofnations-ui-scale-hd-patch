@@ -47,7 +47,7 @@ python -m venv .venv
   For a visual check in HD mode, keep a herd of bison in view as the animals turn and pass each other. Watch for a sudden dark patch switching from one animal to another. The light should still change naturally with their orientation. The correction in `src/bison.hlsl` checks the dim material and three texels of the original 64 × 64 coat texture. Custom textures may skip the correction.
 - The PowerShell tests use temporary copies of verified game files. They exercise both modes, repair and removal, interactive choices, cancellation, backup verification and rollback after a file is locked.
 
-To test an upgrade, put the matching installer and uninstaller from one [previous release](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases) in a separate folder. Versions v1.0.0 through v1.0.4 are supported. Run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.4'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
+To test an upgrade, put the matching installer and uninstaller from one [previous release](https://github.com/moneybags-nz/riseofnations-ui-scale-hd-patch/releases) in a separate folder. Versions v1.0.0 through v1.0.5 are supported. Run `.\src\test_installer.ps1 -PreviousPackage 'C:\path\to\v1.0.5'`. The test verifies both checksums, upgrades each mode and checks that a locked uninstaller leaves the old installation intact.
 
 To check building depth, view a tall temple or Senate with moving water behind the roof. Compare the same zoom level at 100% and 150% UI scale. The roof should hide the waves in both views. The sprite multiplier uses the logical width divided by the camera reference width. Scaling the sprite to display pixels then restores its alignment with the 3D depth mesh.
 
@@ -58,6 +58,8 @@ For the final terrain layer with vertex format `0x02010005`, both creation sites
 `test_scale.py` checks the creation flags, buffer sizes, growth and upload call for the affected stream and two controls in each mode. In a saved battle, pan between land and sea, zoom in and out, then return to previously visited areas. Check for missing terrain, stutter or a freeze over a longer session. A short run can verify that the new path is active but cannot rule out intermittent driver stalls.
 
 ## Other checks
+
+To check the minimap, start an Ancient Age game as the Aztecs with 150% UI scale. Pan over bright grass and water with some unexplored areas remaining on the map. Look along the upper-right and lower-left edges for dots that change colour as the camera moves. Check that the white camera outline, unit markers and decorative trim stay visible. The patch puts a black diamond beneath the frame using the same interface batch. The scale test checks its coverage and verifies that the original frame draw is preserved.
 
 To check text clipping in the game, set the UI scale to 150% at 2560 × 1440. In **Conquer the World Campaigns**, select **The Entire World** and check that the map description wraps normally. Click **New Campaign**, then hover over a nation. Check that the last line of each bonus is visible and the scrolling list stays inside its frame.
 
