@@ -1,5 +1,7 @@
 # 🏛️ Rise of Nations: Extended Edition — UI Scale & HD Patch
 
+![Rise of Nations: Extended Edition — UI Scale & HD Patch](assets/thumbnail.jpg)
+
 Is the **UI too small** on your 1440p or 4K monitor? This unofficial UI scaling patch for **Rise of Nations: Extended Edition** enlarges the HUD, menus and text without lowering the game resolution or changing the map zoom.
 
 Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. You can also enable HD text and graphics for sharper resource counters and more detail on the map.
@@ -13,6 +15,9 @@ Choose a scale from **100% to 200%** in **Options → Graphics → UI Scale**. Y
 Both modes retain the [Steam startup fix](https://steamcommunity.com/app/287450/discussions/1/572679173080008289/), the **Conquer the World** text fix and support for up to **4 GB of virtual address space** on 64-bit Windows.
 
 **Upgrading from v1.0.0 through v1.0.5?** Close the game and launcher, keep `UIScale\original` in place, then run the new installer. You can upgrade directly without uninstalling first. Your UI scale and saves stay in place.
+
+> [!NOTE]
+> I used AI to help create **Rise of Nations: Extended Edition — UI Scale & HD Patch**. Before publishing this repository, I tested the mod extensively in-game.
 
 ## Install
 
